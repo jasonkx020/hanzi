@@ -17,7 +17,7 @@
  *
  * 详见 docs/拼音点读-播放会话API.md
  */
-import { stopLocalPinyinAudio } from '@/utils/play-pinyin-local-audio.js'
+import { haltLocalPinyinAudio, stopLocalPinyinAudio } from '@/utils/play-pinyin-local-audio.js'
 import {
 	createPinyinPlayScopeState,
 	PINYIN_PLAY_SCOPES
@@ -42,7 +42,7 @@ export function createPinyinPlayScope(scopeId = PINYIN_PLAY_SCOPES.GLOBAL) {
 		scope: state.scope,
 		begin() {
 			const gen = state.begin()
-			stopLocalPinyinAudio()
+			haltLocalPinyinAudio()
 			return gen
 		},
 		cancel() {
@@ -53,7 +53,7 @@ export function createPinyinPlayScope(scopeId = PINYIN_PLAY_SCOPES.GLOBAL) {
 		isStale: state.isStale,
 		async run(playFn, opts = {}) {
 			const gen = state.begin()
-			stopLocalPinyinAudio()
+			haltLocalPinyinAudio()
 			const isCancelled = () =>
 				state.isStale(gen) || (typeof opts.when === 'function' && opts.when())
 			if (isCancelled()) return false

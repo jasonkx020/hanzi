@@ -14,17 +14,27 @@
 			avatar-pose="wave"
 		/>
 
-		<view class="stat-row tab-dock-overlap">
-			<view class="stat-card">
+		<view class="vip-status tab-dock-overlap" @click="goVip">
+			<view class="vip-status-main">
+				<text class="vip-status-title">{{ vipBannerTitle }}</text>
+				<text class="vip-status-sub">{{ vipBannerSub }}</text>
+			</view>
+			<view class="vip-status-cta">
+				<text class="vip-status-cta-text">{{ vipBannerCta }}</text>
+			</view>
+		</view>
+
+		<view class="stat-row">
+			<view class="stat-card" @click="goLearned">
 				<text class="stat-num">{{ learnedCount }}</text>
 				<text class="stat-label">已学字</text>
 			</view>
-			<view class="stat-card">
+			<view class="stat-card" @click="goWrongOften">
 				<text class="stat-num">{{ wrongCount }}</text>
 				<text class="stat-label">待复习</text>
 			</view>
 		</view>
-		<view class="section-label">学习总览</view>
+		<view class="section-label">学习</view>
 		<view class="list">
 			<view class="item" @click="goReport">
 				<text>家长报告</text>
@@ -56,18 +66,18 @@
 				<text class="arrow">›</text>
 			</view>
 		</view>
-		<view class="section-label section-label-spaced">设置与工具</view>
+		<view class="section-label section-label-spaced">家长专区</view>
 		<view class="list list-gap">
+			<view class="item" @click="goVip">
+				<text>会员中心</text>
+				<text class="arrow">›</text>
+			</view>
 			<view class="item" @click="goCurriculum">
 				<text>教材与进度</text>
 				<text class="arrow">›</text>
 			</view>
 			<view class="item" @click="goGuardian">
 				<text>家长管理</text>
-				<text class="arrow">›</text>
-			</view>
-			<view class="item" @click="goVip">
-				<text>会员中心</text>
 				<text class="arrow">›</text>
 			</view>
 			<view class="item" @click="goStroke">
@@ -98,6 +108,8 @@ import {
 import { MEDAL_LIST } from '@/data/medals.js'
 import { getActiveProfile, listLearningProfiles } from '@/utils/learning-profile-storage.js'
 import { hasFamilyPlan } from '@/utils/vip-entitlements.js'
+import { getVipExpireDateText, isVipActive } from '@/utils/vip.js'
+
 export default {
 	components: { MengTabHero },
 	mixins: [tabMain],
@@ -107,7 +119,28 @@ export default {
 			learnedCount: 0,
 			wrongCount: 0,
 			medalHint: '',
-			profileHint: ''
+			profileHint: '',
+			vipActive: false,
+			vipExpireText: ''
+		}
+	},
+	computed: {
+		vipBannerTitle() {
+			return this.vipActive ? '会员有效' : '开通会员'
+		},
+		vipBannerSub() {
+			if (this.vipActive) {
+				if (hasFamilyPlan()) {
+					return this.vipExpireText
+						? `家庭年卡 · 到期 ${this.vipExpireText}`
+						: '家庭年卡生效中'
+				}
+				return this.vipExpireText ? `到期 ${this.vipExpireText}` : '会员权益生效中'
+			}
+			return '全年级字库 · 练写不限'
+		},
+		vipBannerCta() {
+			return this.vipActive ? '管理' : '家长开通'
 		}
 	},
 	onShow() {
@@ -116,6 +149,8 @@ export default {
 		this.learnedCount = getLearnedChars().length
 		this.wrongCount = getWrongChars().length
 		syncWrongReviewState(this.wrongCount)
+		this.vipActive = isVipActive()
+		this.vipExpireText = getVipExpireDateText()
 		const { current } = getCurrentGrowthLevel()
 		const unlocked = countUnlockedMedals()
 		this.medalHint = `${formatGrowthLevelLabel(current)} · ${unlocked}/${MEDAL_LIST.length} 枚`
@@ -163,6 +198,58 @@ export default {
 </script>
 
 <style scoped>
+.vip-status {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 16rpx;
+	margin-bottom: 20rpx;
+	padding: 22rpx 24rpx;
+	border-radius: 24rpx;
+	background: linear-gradient(135deg, #fff4e8 0%, #ffe8f4 100%);
+	border: 2rpx solid rgba(232, 122, 74, 0.28);
+	box-shadow: 0 8rpx 24rpx var(--meng-shadow);
+}
+
+.vip-status:active {
+	opacity: 0.9;
+}
+
+.vip-status-main {
+	flex: 1;
+	min-width: 0;
+}
+
+.vip-status-title {
+	display: block;
+	font-size: 30rpx;
+	font-weight: 800;
+	color: var(--meng-chocolate, #5c3d2e);
+	line-height: 1.25;
+}
+
+.vip-status-sub {
+	display: block;
+	margin-top: 4rpx;
+	font-size: 22rpx;
+	color: var(--meng-text-secondary, #6d5e52);
+	line-height: 1.35;
+}
+
+.vip-status-cta {
+	flex-shrink: 0;
+	padding: 12rpx 22rpx;
+	border-radius: 999rpx;
+	background: var(--meng-accent-solid, #e87a4a);
+}
+
+.vip-status-cta-text {
+	font-size: 24rpx;
+	font-weight: 700;
+	color: #fff;
+	line-height: 1;
+}
+
 .stat-row {
 	display: flex;
 	flex-direction: row;
@@ -178,6 +265,10 @@ export default {
 	text-align: center;
 	box-shadow: 0 8rpx 24rpx var(--meng-shadow);
 	border: 1rpx solid var(--meng-border);
+}
+
+.stat-card:active {
+	opacity: 0.88;
 }
 
 .stat-num {
@@ -216,7 +307,7 @@ export default {
 }
 
 .list-gap {
-	margin-bottom: 8rpx;
+	margin-bottom: 24rpx;
 }
 
 .item {
@@ -224,10 +315,22 @@ export default {
 	flex-direction: row;
 	align-items: center;
 	justify-content: space-between;
-	padding: 28rpx 24rpx;
+	padding: 28rpx 28rpx;
+	border-bottom: 1rpx solid var(--meng-border);
 	font-size: 30rpx;
 	color: var(--meng-text);
-	border-bottom: 1rpx solid var(--meng-border);
+}
+
+.item:last-child {
+	border-bottom: none;
+}
+
+.item-sub {
+	padding-left: 40rpx;
+}
+
+.sub-indent {
+	color: var(--meng-text-secondary);
 }
 
 .item-main {
@@ -235,26 +338,18 @@ export default {
 	min-width: 0;
 	display: flex;
 	flex-direction: column;
+	gap: 6rpx;
 }
 
 .item-subline {
 	font-size: 22rpx;
-	color: #8a8279;
-	margin-top: 6rpx;
-}
-
-.item:last-child {
-	border-bottom: none;
-}
-
-.item-sub .sub-indent {
-	padding-left: 8rpx;
-	color: var(--meng-text-secondary);
+	color: var(--meng-text-muted);
+	line-height: 1.3;
 }
 
 .arrow {
-	font-size: 36rpx;
 	color: var(--meng-text-muted);
-	line-height: 1;
+	font-size: 32rpx;
+	margin-left: 12rpx;
 }
 </style>

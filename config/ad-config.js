@@ -17,8 +17,8 @@ export const AD_ENABLED = true
 /** 未配置 unitId 时是否用演示弹窗模拟激励视频 */
 export const AD_MOCK_REWARDED_WHEN_NO_UNIT = true
 
-/** 未配置 unitId 时首页是否展示占位 Banner（教育推荐样式） */
-export const AD_MOCK_BANNER_WHEN_NO_UNIT = true
+/** 未配置 unitId 时不展示占位 Banner（点击没有落地页） */
+export const AD_MOCK_BANNER_WHEN_NO_UNIT = false
 
 /**
  * 微信小程序激励视频广告位（mp-weixin）

@@ -46,7 +46,7 @@
 							size="tone"
 							interactive
 							:auto-wrap="false"
-							shrink-to-fit
+							:flex-by-width="true"
 							:cell-height-rpx="116"
 							:sheet-bg="row.cat.bg"
 							:sheet-bd="row.cat.bd"

@@ -7,8 +7,8 @@
 -->
 <template>
 	<meng-sub-page
-		:title="lessonTitle || '本课小测'"
-		subtitle="听音认字 · 看字选音"
+		:title="pageNavTitle"
+		:subtitle="pageSubtitle"
 		:full-height="true"
 		:padded="false"
 		:overlap-body="false"
@@ -17,7 +17,7 @@
 			<view class="top-bar">
 				<image class="top-logo" src="/static/mengmeng/logo-icon.png" mode="aspectFit" />
 				<view class="top-meta">
-					<text class="top-progress">小测 {{ qIndex + 1 }}/{{ totalQ }}</text>
+					<text class="top-progress">{{ progressLabel }}</text>
 					<text class="top-lesson">{{ lessonTitle }}</text>
 				</view>
 				<view
@@ -34,8 +34,14 @@
 			</view>
 
 			<view class="chip-row">
-				<text class="chip">本课 {{ charCount }} 字</text>
-				<text class="chip chip--accent">{{ totalQ }} 题全覆盖</text>
+				<template v-if="preschoolMode">
+					<text class="chip">今天 {{ charCount }} 个字</text>
+					<text class="chip chip--accent">找 {{ totalQ }} 次</text>
+				</template>
+				<template v-else>
+					<text class="chip">本课 {{ charCount }} 字</text>
+					<text class="chip chip--accent">{{ totalQ }} 题全覆盖</text>
+				</template>
 			</view>
 
 			<scroll-view
@@ -68,7 +74,7 @@
 					<view class="hear-ring" @click="onHearAgain">
 						<text class="hear-ring-icon">🔊</text>
 					</view>
-					<text class="hear-hint">听一听，选出听到的字</text>
+					<text class="hear-hint">{{ preschoolMode ? '听一听，找出那个字' : '听一听，选出听到的字' }}</text>
 				</view>
 
 				<view v-else class="see-char-prompt">
@@ -125,22 +131,20 @@
 		<view v-else class="done-shell">
 			<image class="done-logo" src="/static/mengmeng/logo-icon.png" mode="aspectFit" />
 			<text class="done-emoji">{{ quizJustPassed ? '🎉' : '💪' }}</text>
-			<text class="done-title">小测完成</text>
-			<text class="done-score">答对 {{ score }} / {{ totalQ }} 题</text>
-			<text class="done-cover">本课 {{ charCount }} 个生字均已测到</text>
-			<text v-if="quizJustPassed" class="pass-line">达标啦，已记入本课进度</text>
-			<text v-else class="pass-line pass-line--muted">
-				达标：答对 ≥ {{ passNeed }} 题（约八成），再练一次吧
-			</text>
+			<text class="done-title">{{ doneTitleText }}</text>
+			<text class="done-score">{{ doneScoreText }}</text>
+			<text v-if="!preschoolMode" class="done-cover">本课 {{ charCount }} 个生字均已测到</text>
+			<text v-if="quizJustPassed" class="pass-line">{{ donePassText }}</text>
+			<text v-else class="pass-line pass-line--muted">{{ doneRetryHint }}</text>
 			<text class="done-msg">{{ doneEncourage }}</text>
 			<view class="done-actions">
 				<button
-					v-if="!quizJustPassed"
+					v-if="!quizJustPassed || preschoolMode"
 					class="back-btn back-btn--ghost"
 					type="default"
 					@click="restartQuiz"
 				>
-					再测一遍
+					{{ preschoolMode ? '再玩一次' : '再测一遍' }}
 				</button>
 				<button class="back-btn" type="primary" @click="goBackLesson">回字卡</button>
 			</view>
@@ -187,6 +191,7 @@ export default {
 			phase: 'quiz',
 			lessonTitle: '本课小测',
 			rjLessonIdx: null,
+			preschoolMode: false,
 			pool: [],
 			charCount: 0,
 			plan: [],
@@ -213,15 +218,48 @@ export default {
 		}
 	},
 	computed: {
+		pageNavTitle() {
+			if (this.preschoolMode) return this.lessonTitle || '找一找'
+			return this.lessonTitle || '本课小测'
+		},
+		pageSubtitle() {
+			return this.preschoolMode ? '听一听，找出那个字' : '听音认字 · 看字选音'
+		},
+		progressLabel() {
+			if (this.preschoolMode) return `找一找 ${this.qIndex + 1}/${this.totalQ}`
+			return `小测 ${this.qIndex + 1}/${this.totalQ}`
+		},
 		optionColClass() {
 			return this.options.length >= 3 ? 'opts-3' : 'opts-2'
 		},
 		qTypeLabel() {
+			if (this.preschoolMode) return '听一听，找一找'
 			return this.qType === 'see_py' ? '看字选音' : '听音选字'
+		},
+		doneTitleText() {
+			if (this.preschoolMode) return this.quizJustPassed ? '找对啦！' : '玩完啦'
+			return '小测完成'
+		},
+		doneScoreText() {
+			if (this.preschoolMode) return `找对了 ${this.score} / ${this.totalQ} 个`
+			return `答对 ${this.score} / ${this.totalQ} 题`
+		},
+		donePassText() {
+			return this.preschoolMode ? '太棒了，贴一颗小星星！' : '达标啦，已记入本课进度'
+		},
+		doneRetryHint() {
+			if (this.preschoolMode) return '再玩一次也很棒，萌萌陪你'
+			return `达标：答对 ≥ ${this.passNeed} 题（约八成），再练一次吧`
 		},
 		doneEncourage() {
 			if (!this.totalQ) return '继续加油！'
 			const r = this.score / this.totalQ
+			if (this.preschoolMode) {
+				if (r >= 1) return '全找对啦，你真棒！'
+				if (r >= 0.8) return '找得很好，再玩会更熟哦。'
+				if (r >= 0.6) return '已经很厉害了，回字卡再听一听。'
+				return '没关系，回字卡点大字听一听，再来找。'
+			}
 			if (r >= 1) return '全对，太棒了！'
 			if (r >= 0.8) return '很不错，再认几遍会更稳哦。'
 			if (r >= 0.6) return '进步很大，多听多读就会更熟。'
@@ -240,14 +278,17 @@ export default {
 			setTimeout(() => uni.navigateBack(), 1600)
 			return
 		}
+		this.preschoolMode = !!payload.preschoolMode
 		const title = String(payload.lessonTitle || '').trim()
 		if (title) {
 			this.lessonTitle = title
 			const nav = title.length > 14 ? `${title.slice(0, 13)}…` : title
-			uni.setNavigationBarTitle({ title: `${nav} · 小测` })
+			uni.setNavigationBarTitle({
+				title: this.preschoolMode ? `${nav} · 找一找` : `${nav} · 小测`
+			})
 		} else {
-			this.lessonTitle = '本课生字'
-			uni.setNavigationBarTitle({ title: '本课小测' })
+			this.lessonTitle = this.preschoolMode ? '找一找' : '本课生字'
+			uni.setNavigationBarTitle({ title: this.preschoolMode ? '找一找' : '本课小测' })
 		}
 		const rj = payload.rjLessonIdx
 		if (rj != null && rj !== '') {
@@ -258,7 +299,10 @@ export default {
 		}
 		const pool = orderedUniqueRows(payload.rows)
 		if (pool.length < 2) {
-			uni.showToast({ title: '本课至少需要 2 个不同生字才能小测', icon: 'none' })
+			uni.showToast({
+				title: this.preschoolMode ? '至少要有 2 个字才能找一找' : '本课至少需要 2 个不同生字才能小测',
+				icon: 'none'
+			})
 			setTimeout(() => uni.navigateBack(), 1800)
 			return
 		}
@@ -271,7 +315,10 @@ export default {
 			this.clearAutoHear()
 			this.clearAdvanceTimer()
 			stopLocalPinyinAudio()
-			let plan = buildLessonQuizPlan(this.pool)
+			let plan = buildLessonQuizPlan(this.pool, {
+				preschool: this.preschoolMode,
+				maxHear: 5
+			})
 			plan = filterValidPlan(plan, this.pool)
 			if (!plan.length) {
 				uni.showToast({ title: '无法生成题目', icon: 'none' })

@@ -13,7 +13,7 @@
 			<view class="page-header-bg-fade" />
 		</view>
 
-		<meng-page-nav title="查询详情结果" class="result-nav" @back="goBack">
+		<meng-page-nav :title="navTitle" class="result-nav" @back="goBack">
 			<template #right>
 				<view class="nav-right" @click="speakCurrentPinyin">
 					<text class="nav-right-icon">🔊</text>
@@ -22,150 +22,142 @@
 		</meng-page-nav>
 
 		<scroll-view scroll-y class="page-scroll">
-			<!-- 左缘：结构/笔画；右侧区域：田字格居中 -->
+			<!-- Hero：拼音 + 喇叭 + 田字格（一字一焦点） -->
 			<view class="hero-section">
-				<view class="hero-meta-col">
-					<view class="meta-side-card">
-						<text class="meta-side-k">结构</text>
-						<text class="meta-side-v">{{ ext.structure || '—' }}</text>
-					</view>
-					<view class="meta-side-card">
-						<text class="meta-side-k">笔画</text>
-						<text class="meta-side-v meta-side-v--num">{{ ext.strokes ?? '—' }}</text>
-					</view>
-					<view class="meta-side-card meta-side-card--tap" @click.stop="toggleStrokePlayer">
-						<text class="meta-side-k">笔顺</text>
-						<text class="meta-side-v meta-side-v--action">{{
-							resultStrokeAnimating ? '暂停' : '动画'
-						}}</text>
-					</view>
-				</view>
-				<view class="hero-stage">
-					<view class="hero-center">
-						<view class="hero-tianzi-wrap">
-							<view class="hero-tianzi-unified">
-								<view class="tianzi-pinyin-block">
-									<view class="tianzi-pinyin-edge" @click.stop="speakCurrentPinyin">
-										<pinyin-four-lines-row
-											v-if="pinyinRowSyllables.length"
-											class="pinyin-edge-full"
-											:syllables="pinyinRowSyllables"
-											size="md"
-											:auto-wrap="true"
-											:highlight-column-index="pinyinHighlightCol"
-										/>
-										<text v-else class="pinyin-edge-plain font-pinyin">{{ pinyinPlain }}</text>
-									</view>
-									<view class="tianzi-pinyin-actions">
-										<view
-											class="tianzi-speak-btn"
-											:class="{ 'tianzi-speak-btn--playing': dictPinyinPlaying }"
-											role="button"
-											aria-label="听读音"
-											@click.stop="speakCurrentPinyin"
-										>
-											<image
-												v-if="showLabaImg"
-												:key="'laba-' + labaImgSrcIndex"
-												class="tianzi-speak-img"
-												:src="labaImgSrc"
-												mode="aspectFit"
-												:show-menu-by-longpress="false"
-												@error="onLabaImgError"
-											/>
-											<image
-												v-else
-												class="tianzi-speak-img tianzi-speak-img--fallback"
-												:src="labaFallbackIconSrc"
-												mode="aspectFit"
-											/>
-										</view>
-										<view
-											class="tianzi-write-link"
-											role="button"
-											aria-label="书写练习"
-											@click.stop="goWritePractice"
-										>
-											<text class="tianzi-write-link-text">书写练习</text>
-											<text class="tianzi-write-link-arrow">›</text>
-										</view>
-									</view>
-								</view>
-								<view class="hero-tianzi-body">
-									<hanzi-stroke-player
-										ref="strokePlayer"
-										canvas-id="result-stroke-box"
-										:char="displayHanzi"
-										:display-pinyin="pinyinSpeakFallback"
-										:narrator="narrator"
-										:length="tianziLength"
-										:show-play-fab="false"
-										:stroke-audio-enabled="true"
-										:hide-stroke-hint="true"
-										@animating-change="onStrokeAnimatingChange"
-										@click-canvas="speakCurrentPinyin"
-									/>
-								</view>
-							</view>
+				<view class="hero-tianzi-unified">
+					<view class="tianzi-pinyin-block">
+						<view class="tianzi-pinyin-edge" @click.stop="speakCurrentPinyin">
+							<pinyin-four-lines-row
+								v-if="pinyinRowSyllables.length"
+								class="pinyin-edge-full"
+								:syllables="pinyinRowSyllables"
+								size="grid"
+								:auto-wrap="true"
+								:flex-by-width="true"
+								:cell-height-rpx="116"
+								font-class="font-pinyin-step"
+								:highlight-column-index="pinyinHighlightCol"
+							/>
+							<text v-else class="pinyin-edge-plain font-pinyin-step">{{ pinyinPlain }}</text>
 						</view>
+						<view
+							class="tianzi-speak-btn"
+							:class="{ 'tianzi-speak-btn--playing': dictPinyinPlaying }"
+							role="button"
+							aria-label="听读音"
+							@click.stop="speakCurrentPinyin"
+						>
+							<image
+								v-if="showLabaImg"
+								:key="'laba-' + labaImgSrcIndex"
+								class="tianzi-speak-img"
+								:src="labaImgSrc"
+								mode="aspectFit"
+								:show-menu-by-longpress="false"
+								@error="onLabaImgError"
+							/>
+							<image
+								v-else
+								class="tianzi-speak-img tianzi-speak-img--fallback"
+								:src="labaFallbackIconSrc"
+								mode="aspectFit"
+							/>
+						</view>
+					</view>
+					<view class="hero-tianzi-body">
+						<hanzi-stroke-player
+							ref="strokePlayer"
+							canvas-id="result-stroke-box"
+							:char="displayHanzi"
+							:display-pinyin="pinyinSpeakFallback"
+							:narrator="narrator"
+							:length="tianziLength"
+							:show-play-fab="false"
+							:stroke-audio-enabled="true"
+							:hide-stroke-hint="true"
+							@animating-change="onStrokeAnimatingChange"
+							@click-canvas="speakCurrentPinyin"
+						/>
 					</view>
 				</view>
 			</view>
 
-			<view v-if="hasStrokeAnalysis" class="stroke-analysis-full">
-				<!-- <text class="stroke-analysis-title">笔顺分解</text> -->
+			<!-- 属性条：仅部首 + 笔顺（结构/笔画数对儿童低价值） -->
+			<view class="meta-strip">
+				<view class="meta-cell">
+					<text class="meta-cell-k">部首</text>
+					<text class="meta-cell-v">{{ radicalDisplay }}</text>
+				</view>
+				<view class="meta-cell meta-cell--tap" @click.stop="toggleStrokePlayer">
+					<text class="meta-cell-k">笔顺</text>
+					<text class="meta-cell-v meta-cell-v--action">{{
+						resultStrokeAnimating ? '暂停' : '动画'
+					}}</text>
+				</view>
+			</view>
+
+			<view v-if="hasStrokeAnalysis" class="info-card info-stroke">
+				<text class="info-card-title">{{ strokeAnalysisTitle }}</text>
 				<text v-if="ext.strokeShapes" class="stroke-analysis-glyphs">{{ ext.strokeShapes }}</text>
 				<text v-if="ext.strokeNames" class="stroke-analysis-names">{{ ext.strokeNames }}</text>
 			</view>
 
-			<view v-if="ext.tradForm" class="trad-row">
-				<text class="trad-k">繁体</text>
-				<text class="trad-v">{{ ext.tradForm }}</text>
-			</view>
-
-			<text v-if="lessonHint" class="lesson-line">课次：{{ lessonHint }}</text>
-
-			<view v-if="ext.explainText" class="info-card info-explain">
+			<view v-if="ext.explainText || metaFootLine" class="info-card info-explain">
 				<text class="info-card-title">释义</text>
-				<text class="info-body">{{ ext.explainText }}</text>
+				<text v-if="metaFootLine" class="info-meta-foot">{{ metaFootLine }}</text>
+				<text v-if="ext.explainText" class="info-body">{{ ext.explainText }}</text>
 			</view>
 
-			<view v-if="wordsLine" class="info-card info-words" id="result-words-block">
+			<view v-if="wordsList.length" class="info-card info-words" id="result-words-block">
 				<text class="info-card-title">组词</text>
-				<text class="info-body">{{ wordsLine }}</text>
+				<view class="words-wrap">
+					<text
+						v-for="(w, idx) in wordsList"
+						:key="`${w}-${idx}`"
+						class="word-chip"
+						:class="{ 'word-chip--playing': playingWord === w }"
+						@click="speakWordChip(w)"
+						>{{ w }}</text
+					>
+				</view>
 			</view>
 
-			<!-- 推荐区 -->
+			<!-- 继续学 -->
 			<view v-if="sameLesson.length || similarChars.length" class="reco-section">
 				<view class="reco-head">
-					<text class="reco-head-left">同课推荐</text>
-					<text class="reco-head-right">相近字</text>
+					<text class="reco-title">继续学</text>
+					<view class="reco-tabs">
+						<view
+							v-if="sameLesson.length"
+							class="reco-tab"
+							:class="{ 'reco-tab--on': recoTab === 'same' }"
+							@click="recoTab = 'same'"
+						>
+							<text>同课</text>
+						</view>
+						<view
+							v-if="similarChars.length"
+							class="reco-tab"
+							:class="{ 'reco-tab--on': recoTab === 'sim' }"
+							@click="recoTab = 'sim'"
+						>
+							<text>相近</text>
+						</view>
+					</view>
 				</view>
 				<scroll-view scroll-x class="reco-scroll" :show-scrollbar="false" enable-flex>
 					<view class="reco-scroll-inner">
 						<view
-							v-for="ch in sameLesson"
-							:key="'s-' + ch"
-							class="reco-card reco-card-same"
+							v-for="ch in recoVisibleChars"
+							:key="recoTab + '-' + ch"
+							class="reco-card"
+							:class="recoTab === 'same' ? 'reco-card-same' : 'reco-card-sim'"
 							@click="onPickRecoChar(ch)"
 						>
-							<view class="reco-avatar">
-								<text class="reco-avatar-emoji">🐰</text>
-							</view>
 							<text class="reco-char">{{ ch }}</text>
-							<text class="reco-tag">同课推荐</text>
-						</view>
-						<view
-							v-for="ch in similarChars"
-							:key="'p-' + ch"
-							class="reco-card reco-card-sim"
-							@click="onPickRecoChar(ch)"
-						>
-							<view class="reco-avatar reco-avatar-sim">
-								<text class="reco-avatar-emoji">🐰</text>
-							</view>
-							<text class="reco-char">{{ ch }}</text>
-							<text class="reco-tag reco-tag-sim">相近字</text>
+							<text class="reco-tag" :class="{ 'reco-tag-sim': recoTab === 'sim' }">{{
+								recoTab === 'same' ? '同课' : '相近'
+							}}</text>
 						</view>
 					</view>
 				</scroll-view>
@@ -175,8 +167,11 @@
 		</scroll-view>
 
 		<view class="bottom-bar" :style="bottomBarStyle">
-			<button class="bar-btn bar-learned" @click="markLearned">加入已学</button>
-			<button class="bar-btn bar-wrong" @click="markWrong">加入易错</button>
+			<button class="bar-btn bar-write" @click="goWritePractice">书写练习</button>
+			<view class="bar-secondary">
+				<button class="bar-link bar-link--leaf" @click="markLearned">加入已学</button>
+				<button class="bar-link bar-link--warm" @click="markWrong">加入易错</button>
+			</view>
 		</view>
 	</view>
 </template>
@@ -187,6 +182,7 @@ import {
 	speakDictionaryEntryPinyin,
 	DICTIONARY_LOCAL_PINYIN_OPTS
 } from '@/utils/dictionary-pinyin-speak.js'
+import { speakHanziViaPinyinBlend } from '@/utils/hanzi-pinyin-blend-speak.js'
 import { stopLocalPinyinAudio } from '@/utils/play-pinyin-local-audio.js'
 import pinyinPlayScopeMixin, { PINYIN_PLAY_SCOPES } from '@/mixins/pinyin-play-scope.js'
 import { getCurriculumPrefs } from '@/utils/curriculum-storage.js'
@@ -222,6 +218,7 @@ export default {
 			labaImgFailed: false,
 			narrator: 'kid',
 			dictPinyinPlaying: false,
+			playingWord: '',
 			hanzi: '',
 			pinyin: '',
 			lessonHint: '',
@@ -237,6 +234,7 @@ export default {
 			},
 			sameLesson: [],
 			similarChars: [],
+			recoTab: 'same',
 			resultStrokeAnimating: false,
 			/** 与 hanzi-stroke-player 默认 length 一致 */
 			tianziLength: 168,
@@ -245,6 +243,35 @@ export default {
 		}
 	},
 	computed: {
+		navTitle() {
+			const h = String(this.displayHanzi || '').trim()
+			if (h && h !== '—') return h
+			return '查字'
+		},
+		radicalDisplay() {
+			const r = String(this.ext.radical || '').trim()
+			if (!r || r === '-') return '—'
+			return r
+		},
+		metaFootLine() {
+			const parts = []
+			const trad = String(this.ext.tradForm || '').trim()
+			if (trad) parts.push(`繁体 ${trad}`)
+			const lesson = String(this.lessonHint || '').trim()
+			if (lesson) parts.push(`课次 ${lesson}`)
+			return parts.join(' · ')
+		},
+		wordsList() {
+			const w = this.ext.words
+			if (!Array.isArray(w) || !w.length) return []
+			return w
+				.map((x) => String(x || '').trim())
+				.filter((x) => x && x !== '暂无组词')
+		},
+		recoVisibleChars() {
+			if (this.recoTab === 'sim') return this.similarChars || []
+			return this.sameLesson || []
+		},
 		/** 多音字列出全部读音（字库文案 + cnchar） */
 		pinyinReadingList() {
 			const h = String(this.displayHanzi || this.hanzi || '')
@@ -271,6 +298,11 @@ export default {
 		},
 		hasStrokeAnalysis() {
 			return !!(this.ext.strokeShapes || this.ext.strokeNames)
+		},
+		strokeAnalysisTitle() {
+			const n = Number(this.ext.strokes)
+			if (Number.isFinite(n) && n > 0) return `笔顺分解 · 共 ${n} 画`
+			return '笔顺分解'
 		},
 		labaImgSrcList() {
 			return buildMengAssetSrcCandidates(MENG_ASSETS.laba)
@@ -307,13 +339,18 @@ export default {
 			if (list.length) return list.join(' / ')
 			const t = String(this.pinyin || '').replace(/[()（）]/g, '').trim()
 			return t || '—'
+		}
+	},
+	watch: {
+		sameLesson: {
+			immediate: true,
+			handler() {
+				this.syncRecoTab()
+			}
 		},
-		wordsLine() {
-			const w = this.ext.words
-			if (!Array.isArray(w) || !w.length) return ''
-			if (w.length === 1 && w[0] === '暂无组词') return ''
-			return w.join(' / ')
-		},
+		similarChars() {
+			this.syncRecoTab()
+		}
 	},
 	onLoad(query) {
 		this.statusBarPx = getMengNavMetrics().statusBarPx
@@ -329,13 +366,23 @@ export default {
 	},
 	onHide() {
 		this.pinyinHighlightCol = -1
+		this.playingWord = ''
 		this.$refs.strokePlayer?.stopAnimation()
 	},
 	onUnload() {
 		this.pinyinHighlightCol = -1
+		this.playingWord = ''
 		this.$refs.strokePlayer?.stopAnimation()
 	},
 	methods: {
+		syncRecoTab() {
+			const hasSame = Array.isArray(this.sameLesson) && this.sameLesson.length > 0
+			const hasSim = Array.isArray(this.similarChars) && this.similarChars.length > 0
+			if (this.recoTab === 'same' && !hasSame && hasSim) this.recoTab = 'sim'
+			else if (this.recoTab === 'sim' && !hasSim && hasSame) this.recoTab = 'same'
+			else if (!hasSame && hasSim) this.recoTab = 'sim'
+			else if (hasSame) this.recoTab = 'same'
+		},
 		resetLabaImgSrc() {
 			this.labaImgSrcIndex = 0
 			this.labaImgFailed = false
@@ -385,6 +432,7 @@ export default {
 			let lessonHint = String(payload.lessonHint || '').trim()
 			let pinyin = String(payload.pinyin || '').trim()
 			this.$refs.strokePlayer?.stopAnimation()
+			this.playingWord = ''
 			if (!hanzi || hanzi === '—') {
 				this.hanzi = hanzi || '—'
 				this.pinyin = pinyin
@@ -440,6 +488,7 @@ export default {
 			this.ext = ext
 			this.sameLesson = related.sameLesson || []
 			this.similarChars = related.similar || []
+			this.syncRecoTab()
 			this.reloadStrokePlayer()
 			try {
 				uni.pageScrollTo({ scrollTop: 0, duration: 0 })
@@ -448,6 +497,7 @@ export default {
 		async speakCurrentPinyin() {
 			if (!this.hanzi || this.hanzi === '—') return
 			if (this.dictPinyinPlaying) return
+			this.playingWord = ''
 			this.dictPinyinPlaying = true
 			this.pinyinHighlightCol = -1
 			try {
@@ -474,6 +524,37 @@ export default {
 				this.dictPinyinPlaying = false
 			}
 		},
+		async speakWordChip(word) {
+			const chars = String(word || '').match(/[\u4e00-\u9fff]/g) || []
+			if (!chars.length) return
+			this.playingWord = String(word || '').trim()
+			this.pinyinHighlightCol = -1
+			try {
+				const ok = await this._pyPlay.run(async ({ isCancelled }) => {
+					let any = false
+					for (let i = 0; i < chars.length; i++) {
+						if (isCancelled()) return any
+						const piece = await speakHanziViaPinyinBlend({
+							hanzi: chars[i],
+							narrator: this.narrator,
+							...DICTIONARY_LOCAL_PINYIN_OPTS,
+							isCancelled
+						})
+						if (piece) any = true
+						if (i < chars.length - 1) {
+							if (isCancelled()) return any
+							await new Promise((r) => setTimeout(r, 220))
+						}
+					}
+					return any
+				})
+				if (!ok) {
+					uni.showToast({ title: '暂无本地读音', icon: 'none' })
+				}
+			} finally {
+				this.playingWord = ''
+			}
+		},
 		goWritePractice() {
 			const h = String(this.displayHanzi || this.hanzi || '')
 				.trim()
@@ -487,7 +568,6 @@ export default {
 		markLearned() {
 			if (!this.markCurrentAsLearned()) return
 			uni.showToast({ title: '已加入学过字库', icon: 'success', duration: 1000 })
-			setTimeout(() => this.navigateBackAfterAction(), 450)
 		},
 		markWrong() {
 			const h = String(this.hanzi || '')
@@ -496,7 +576,6 @@ export default {
 			if (!h) return
 			recordCharWrong(h, 1, getCurriculumPrefs())
 			uni.showToast({ title: '已加入易错字', icon: 'none', duration: 1000 })
-			setTimeout(() => this.navigateBackAfterAction(), 450)
 		},
 		async onPickRecoChar(ch) {
 			const c = String(ch || '')
@@ -506,14 +585,10 @@ export default {
 			const prev = String(this.hanzi || '')
 				.trim()
 				.match(/[\u4e00-\u9fff]/)?.[0]
-			if (prev) {
-				recordCharLearned(prev, getCurriculumPrefs())
-			}
 			this._pyPlay.cancel()
 			stopLocalPinyinAudio()
 			if (c === prev) {
-				uni.showToast({ title: '已标为已学', icon: 'success', duration: 1000 })
-				setTimeout(() => this.navigateBackAfterAction(), 450)
+				uni.showToast({ title: '正在看这个字', icon: 'none', duration: 1000 })
 				return
 			}
 			await this.loadResultPage({
@@ -521,9 +596,6 @@ export default {
 				pinyin: '',
 				lessonHint: this.lessonHint
 			})
-			if (prev) {
-				uni.showToast({ title: `「${prev}」已学，正在看「${c}」`, icon: 'none', duration: 1400 })
-			}
 			await this.$nextTick()
 			await this.speakCurrentPinyin()
 		}
@@ -542,7 +614,6 @@ export default {
 	position: relative;
 }
 
-/* 顶区背景（延伸至导航栏下方） */
 .page-header-bg {
 	position: absolute;
 	left: 0;
@@ -593,103 +664,10 @@ export default {
 	box-sizing: border-box;
 }
 
-/* 整行：左缘属性列 + 右侧田字格舞台 */
 .hero-section {
 	width: 100%;
 	box-sizing: border-box;
-	display: flex;
-	flex-direction: row;
-	align-items: flex-start;
-	min-height: 320rpx;
-	margin-top: -8rpx;
-}
-
-.hero-meta-col {
-	flex-shrink: 0;
-	align-self: stretch;
-	display: flex;
-	flex-direction: column;
-	align-items: stretch;
-	justify-content: flex-start;
-	gap: 10rpx;
-	padding-top: 56rpx;
-	padding-left: env(safe-area-inset-left, 0px);
-	padding-right: 0;
-	margin: 0;
-}
-
-.meta-side-card {
-	width: 100rpx;
-	padding: 12rpx 10rpx 12rpx 8rpx;
-	border-radius: 0 18rpx 18rpx 0;
-	background: #fffef9;
-	border: 1rpx solid rgba(255, 154, 69, 0.28);
-	border-left: none;
-	box-shadow: 4rpx 6rpx 16rpx var(--meng-shadow);
-	box-sizing: border-box;
-	text-align: center;
-}
-
-.meta-side-k {
-	display: block;
-	font-size: 22rpx;
-	color: var(--meng-text-muted);
-	margin-bottom: 6rpx;
-}
-
-.meta-side-v {
-	display: block;
-	font-size: 36rpx;
-	font-weight: 700;
-	color: var(--meng-text);
-	line-height: 1.2;
-	word-break: break-all;
-}
-
-.meta-side-v--num {
-	font-size: 40rpx;
-	font-variant-numeric: tabular-nums;
-}
-
-.meta-side-card--tap:active {
-	opacity: 0.88;
-	transform: scale(0.98);
-}
-
-.meta-side-v--action {
-	font-size: 30rpx;
-	letter-spacing: 0.02em;
-}
-
-.hero-stage {
-	flex: 1;
-	min-width: 0;
-	display: flex;
-	flex-direction: row;
-	justify-content: center;
-	align-items: flex-start;
-	padding: 24rpx 20rpx 12rpx 4rpx;
-	box-sizing: border-box;
-}
-
-.hero-center {
-	position: relative;
-	flex: 1;
-	min-width: 0;
-	width: 100%;
-	display: flex;
-	flex-direction: column;
-	align-items: stretch;
-	padding-right: 12rpx;
-	padding-bottom: 8rpx;
-	box-sizing: border-box;
-}
-
-.hero-tianzi-wrap {
-	position: relative;
-	width: 100%;
-	max-width: 100%;
-	box-sizing: border-box;
+	padding: 8rpx 24rpx 12rpx;
 }
 
 .hero-tianzi-unified {
@@ -710,56 +688,40 @@ export default {
 	gap: 8rpx;
 	width: 100%;
 	box-sizing: border-box;
-	padding: 8rpx 8rpx 10rpx;
+	padding: 12rpx 14rpx 14rpx;
 	background: #fff8f0;
 	border-bottom: 2rpx solid #e8d5c8;
 }
 
-.tianzi-pinyin-actions {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	justify-content: center;
-	gap: 16rpx;
+.tianzi-pinyin-edge {
 	width: 100%;
+	min-width: 0;
+	padding: 4rpx 2rpx 2rpx;
 	box-sizing: border-box;
-	padding: 0 8rpx 4rpx;
 }
 
-.tianzi-write-link {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	justify-content: center;
-	gap: 6rpx;
-	margin: 0;
-	padding: 8rpx 28rpx;
-	border-radius: 999rpx;
-	background: rgba(61, 143, 217, 0.12);
-	border: 1rpx solid rgba(61, 143, 217, 0.35);
+.pinyin-edge-full {
+	width: 100%;
+	min-width: 0;
+	display: block;
 }
 
-.tianzi-write-link:active {
-	opacity: 0.88;
+.pinyin-edge-full :deep(.pflr--grid) {
+	--pfl-cell-h: 116rpx;
 }
 
-.tianzi-write-link-text {
-	font-size: 24rpx;
-	font-weight: 700;
-	color: #2f7ec4;
-}
-
-.tianzi-write-link-arrow {
-	font-size: 28rpx;
-	font-weight: 700;
-	color: #2f7ec4;
-	line-height: 1;
+.pinyin-edge-plain {
+	display: block;
+	text-align: center;
+	font-size: 30rpx;
+	line-height: 1.2;
+	color: var(--meng-text);
+	padding: 12rpx 8rpx;
 }
 
 .tianzi-speak-btn {
-	flex-shrink: 0;
+	align-self: center;
 	display: flex;
-	flex-direction: column;
 	align-items: center;
 	justify-content: center;
 	width: 88rpx;
@@ -783,8 +745,8 @@ export default {
 }
 
 .tianzi-speak-img {
-	width: 80rpx;
-	height: 80rpx;
+	width: 72rpx;
+	height: 72rpx;
 	display: block;
 }
 
@@ -792,39 +754,8 @@ export default {
 	opacity: 0.92;
 }
 
-.tianzi-speak-label {
-	margin-top: 0;
-	font-size: 18rpx;
-	font-weight: 700;
-	color: var(--meng-tab-active-text);
-	white-space: nowrap;
-	pointer-events: none;
-}
-
-.tianzi-pinyin-edge {
-	width: 100%;
-	min-width: 0;
-	padding: 4rpx 4rpx 2rpx;
-	box-sizing: border-box;
-}
-
-.pinyin-edge-full {
-	width: 100%;
-	min-width: 0;
-	display: block;
-}
-
-.pinyin-edge-plain {
-	display: block;
-	text-align: center;
-	font-size: 30rpx;
-	line-height: 1.2;
-	color: var(--meng-text);
-	padding: 12rpx 8rpx;
-}
-
 .hero-tianzi-body {
-	padding: 6rpx;
+	padding: 8rpx;
 	display: flex;
 	justify-content: center;
 	box-sizing: border-box;
@@ -838,23 +769,99 @@ export default {
 	margin: 0 auto;
 }
 
-/* 笔顺分解：通栏全宽 */
-.stroke-analysis-full {
-	width: 100%;
+.meta-strip {
+	display: flex;
+	flex-direction: row;
+	align-items: stretch;
+	gap: 12rpx;
+	margin: 4rpx 24rpx 16rpx;
 	box-sizing: border-box;
-	padding: 20rpx 28rpx 24rpx;
-	margin: 0 0 8rpx;
-	background: #f9fbe7;
-	border-top: 2rpx solid #c5e1a5;
-	border-bottom: 2rpx solid #c5e1a5;
 }
 
-.stroke-analysis-title {
+.meta-cell {
+	flex: 1;
+	min-width: 0;
+	padding: 14rpx 8rpx;
+	border-radius: 18rpx;
+	background: rgba(255, 255, 255, 0.94);
+	border: 1rpx solid var(--meng-border);
+	box-sizing: border-box;
+	text-align: center;
+}
+
+.meta-cell--tap {
+	border-color: rgba(255, 154, 69, 0.45);
+	background: #fff8f0;
+}
+
+.meta-cell--tap:active {
+	opacity: 0.88;
+	transform: scale(0.98);
+}
+
+.meta-cell-k {
+	display: block;
+	font-size: 22rpx;
+	color: var(--meng-text-muted);
+	margin-bottom: 6rpx;
+}
+
+.meta-cell-v {
+	display: block;
+	font-size: 30rpx;
+	font-weight: 700;
+	color: var(--meng-text);
+	line-height: 1.25;
+	word-break: break-all;
+}
+
+.meta-cell-v--num {
+	font-variant-numeric: tabular-nums;
+}
+
+.meta-cell-v--action {
+	font-size: 28rpx;
+	color: var(--meng-tab-active-text);
+}
+
+.info-card {
+	margin: 0 24rpx 16rpx;
+	padding: 20rpx 22rpx;
+	border-radius: 20rpx;
+	background: rgba(255, 255, 255, 0.92);
+	border: 1rpx solid var(--meng-border);
+}
+
+.info-stroke {
+	background: #f9fbe7;
+	border-color: #c5e1a5;
+}
+
+.info-explain {
+	background: #fff8f5;
+}
+
+.info-card-title {
 	display: block;
 	font-size: 26rpx;
 	font-weight: 700;
 	color: var(--meng-text);
-	margin-bottom: 12rpx;
+	margin-bottom: 10rpx;
+}
+
+.info-meta-foot {
+	display: block;
+	font-size: 24rpx;
+	color: var(--meng-text-muted);
+	margin-bottom: 10rpx;
+	line-height: 1.4;
+}
+
+.info-body {
+	display: block;
+	font-size: 26rpx;
+	color: var(--meng-text);
+	line-height: 1.55;
 }
 
 .stroke-analysis-glyphs {
@@ -879,116 +886,28 @@ export default {
 	text-align: center;
 }
 
-.trad-row {
+.words-wrap {
 	display: flex;
 	flex-direction: row;
-	align-items: center;
-	justify-content: center;
-	gap: 12rpx;
-	margin: 0 28rpx 12rpx;
-	padding: 12rpx 20rpx;
-	border-radius: 16rpx;
-	background: rgba(255, 255, 255, 0.88);
-	border: 1rpx solid var(--meng-border);
+	flex-wrap: wrap;
+	margin: -6rpx;
 }
 
-.trad-k {
-	font-size: 24rpx;
-	color: var(--meng-text-muted);
-}
-
-.trad-v {
-	font-size: 32rpx;
-	font-weight: 700;
-	color: var(--meng-text);
-}
-
-.lesson-line {
-	display: block;
-	margin: 0 28rpx 16rpx;
-	font-size: 24rpx;
-	color: var(--meng-text-muted);
-}
-
-/* 快捷操作 */
-.quick-actions {
-	margin: 0 24rpx 20rpx;
-}
-
-.quick-pair {
-	display: flex;
-	flex-direction: row;
-	gap: 16rpx;
-}
-
-.quick-pair--single .quick-pill {
-	flex: 1;
-}
-
-.quick-pill {
-	flex: 1;
-	text-align: center;
-	padding: 18rpx 12rpx;
+.word-chip {
+	margin: 6rpx;
+	padding: 10rpx 18rpx;
 	border-radius: 999rpx;
+	background: #e3f2fd;
 	font-size: 26rpx;
+	color: #1565c0;
 	font-weight: 600;
 }
 
-.pill-warm {
-	background: var(--meng-accent-solid);
-	color: #fffef9;
-	box-shadow: 0 6rpx 16rpx var(--meng-shadow-warm);
+.word-chip--playing {
+	background: #bbdefb;
+	box-shadow: 0 0 0 3rpx rgba(21, 101, 192, 0.28);
 }
 
-.pill-leaf {
-	background: var(--meng-leaf);
-	color: #fffef9;
-}
-
-/* 信息卡 */
-.info-card {
-	margin: 0 24rpx 16rpx;
-	padding: 20rpx 22rpx;
-	border-radius: 20rpx;
-	background: rgba(255, 255, 255, 0.92);
-	border: 1rpx solid var(--meng-border);
-}
-
-.info-explain {
-	background: #fff8f5;
-}
-
-.info-card-title {
-	display: block;
-	font-size: 26rpx;
-	font-weight: 700;
-	color: var(--meng-text);
-	margin-bottom: 10rpx;
-}
-
-.info-glyphs {
-	display: block;
-	font-size: 30rpx;
-	color: var(--meng-text);
-	margin-bottom: 6rpx;
-	word-break: break-all;
-}
-
-.info-names {
-	display: block;
-	font-size: 24rpx;
-	color: var(--meng-text-secondary);
-	line-height: 1.45;
-}
-
-.info-body {
-	display: block;
-	font-size: 26rpx;
-	color: var(--meng-text);
-	line-height: 1.55;
-}
-
-/* 推荐 */
 .reco-section {
 	margin: 8rpx 0 24rpx;
 }
@@ -996,15 +915,38 @@ export default {
 .reco-head {
 	display: flex;
 	flex-direction: row;
+	align-items: center;
 	justify-content: space-between;
 	padding: 0 28rpx 12rpx;
+	gap: 16rpx;
 }
 
-.reco-head-left,
-.reco-head-right {
-	font-size: 26rpx;
+.reco-title {
+	font-size: 28rpx;
+	font-weight: 700;
+	color: var(--meng-text);
+}
+
+.reco-tabs {
+	display: flex;
+	flex-direction: row;
+	gap: 8rpx;
+}
+
+.reco-tab {
+	padding: 8rpx 18rpx;
+	border-radius: 999rpx;
+	background: rgba(255, 255, 255, 0.9);
+	border: 1rpx solid var(--meng-border);
+	font-size: 22rpx;
 	font-weight: 700;
 	color: var(--meng-text-secondary);
+}
+
+.reco-tab--on {
+	background: #fff0e6;
+	border-color: var(--meng-accent-solid);
+	color: var(--meng-tab-active-text);
 }
 
 .reco-scroll {
@@ -1016,13 +958,13 @@ export default {
 	display: flex;
 	flex-direction: row;
 	padding: 0 24rpx 8rpx;
-	gap: 18rpx;
+	gap: 16rpx;
 }
 
 .reco-card {
 	flex-shrink: 0;
-	width: 160rpx;
-	padding: 18rpx 14rpx 16rpx;
+	width: 132rpx;
+	padding: 22rpx 12rpx 16rpx;
 	border-radius: 22rpx;
 	background: var(--meng-card-solid);
 	display: flex;
@@ -1041,30 +983,12 @@ export default {
 	box-shadow: 0 6rpx 16rpx rgba(92, 159, 214, 0.25);
 }
 
-.reco-avatar {
-	width: 72rpx;
-	height: 72rpx;
-	border-radius: 50%;
-	background: var(--meng-banner-soft);
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	margin-bottom: 10rpx;
-}
-
-.reco-avatar-sim {
-	background: #e8f4fc;
-}
-
-.reco-avatar-emoji {
-	font-size: 40rpx;
-}
-
 .reco-char {
-	font-size: 44rpx;
+	font-size: 52rpx;
 	font-weight: 700;
 	color: var(--meng-text);
-	margin-bottom: 6rpx;
+	margin-bottom: 8rpx;
+	line-height: 1.1;
 }
 
 .reco-tag {
@@ -1077,27 +1001,26 @@ export default {
 }
 
 .bottom-spacer {
-	height: 32rpx;
+	height: 24rpx;
 }
 
-/* 底栏 */
 .bottom-bar {
 	flex-shrink: 0;
 	display: flex;
-	flex-direction: row;
-	gap: 20rpx;
-	padding: 16rpx 24rpx 0;
+	flex-direction: column;
+	gap: 10rpx;
+	padding: 14rpx 24rpx 0;
 	background: rgba(255, 252, 248, 0.96);
 	border-top: 1rpx solid var(--meng-border);
 	box-shadow: 0 -8rpx 24rpx var(--meng-shadow);
 }
 
 .bar-btn {
-	flex: 1;
+	width: 100%;
 	height: 88rpx;
 	line-height: 88rpx;
 	border-radius: 999rpx;
-	font-size: 30rpx;
+	font-size: 32rpx;
 	font-weight: 700;
 	border: none;
 	padding: 0;
@@ -1108,14 +1031,42 @@ export default {
 	border: none;
 }
 
-.bar-learned {
-	background: var(--meng-leaf);
-	color: #fffef9;
-}
-
-.bar-wrong {
+.bar-write {
 	background: var(--meng-accent-solid);
 	color: #fffef9;
-	box-shadow: 0 6rpx 18rpx var(--meng-shadow-warm);
+	box-shadow: 0 8rpx 20rpx var(--meng-shadow-warm);
+}
+
+.bar-secondary {
+	display: flex;
+	flex-direction: row;
+	gap: 12rpx;
+}
+
+.bar-link {
+	flex: 1;
+	height: 68rpx;
+	line-height: 68rpx;
+	border-radius: 999rpx;
+	font-size: 26rpx;
+	font-weight: 700;
+	border: 2rpx solid transparent;
+	padding: 0;
+	margin: 0;
+	background: rgba(255, 255, 255, 0.92);
+}
+
+.bar-link::after {
+	border: none;
+}
+
+.bar-link--leaf {
+	border-color: rgba(107, 174, 125, 0.55);
+	color: #3f7a4c;
+}
+
+.bar-link--warm {
+	border-color: rgba(255, 154, 69, 0.55);
+	color: #c45c1a;
 }
 </style>

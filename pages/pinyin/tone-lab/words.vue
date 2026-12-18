@@ -19,7 +19,7 @@
 					class="words-comic-title-cell"
 					:symbol="comicSet.title"
 					category-tab="韵母"
-					size="grid"
+					size="tone"
 					:interactive="false"
 				/>
 				<view class="words-comic-row">

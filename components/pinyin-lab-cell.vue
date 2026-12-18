@@ -25,6 +25,8 @@
 			:size="rowSize"
 			:font-class="fontClass"
 			:auto-wrap="false"
+			:flex-by-width="useUniformTypeStandard"
+			:cell-height-rpx="uniformCellHeightRpx"
 			:interactive="interactive"
 			:sheet-bg="resolvedBg"
 			:sheet-bd="resolvedBd"
@@ -75,9 +77,16 @@ export default {
 		rowSize() {
 			const forced = String(this.size || '').trim()
 			if (forced) return forced
-			const maxLen = Math.max(...this.syllableList.map((s) => s.length), 0)
 			if (this.syllableList.length > 1) return 'tone'
-			return maxLen >= 4 ? 'compact' : 'grid'
+			/* 单音节统一 grid（116），与拼音首页声母/韵母/整体一致 */
+			return 'grid'
+		},
+		/** 与拼音首页一致：grid/tone 统一 116 格高 + 按宽分格 */
+		useUniformTypeStandard() {
+			return this.rowSize === 'tone' || this.rowSize === 'grid'
+		},
+		uniformCellHeightRpx() {
+			return this.rowSize === 'tone' || this.rowSize === 'grid' ? 116 : 0
 		},
 		isLong() {
 			return Math.max(...this.syllableList.map((s) => s.length), 0) > 2

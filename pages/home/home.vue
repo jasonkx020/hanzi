@@ -10,120 +10,54 @@
 		<meng-tab-hero
 			:status-bar-px="statusBarHeight"
 			title="萌萌识字"
-			:subtitle="heroSlides[heroDotIndex] || '和萌萌一起学汉字'"
-			:avatar-pose="heroMascotPose"
+			:subtitle="heroSubtitle"
+			:avatar-pose="mascotFallback ? 'book' : 'happy'"
 			@avatar-error="onMascotError"
 		>
 			<template #actions>
-				<view class="tab-hero-btn" @click="goSettings">
-					<text class="tab-hero-btn-icon">⚙️</text>
-				</view>
-				<view class="tab-hero-btn" @click="goVip">
-					<text class="tab-hero-btn-icon">🔔</text>
-					<view v-if="vipActive" class="tab-hero-btn-dot" />
-				</view>
-			</template>
-			<template #foot>
-				<view class="home-hero-dots">
-					<view
-						v-for="(slide, i) in heroSlides"
-						:key="i"
-						class="home-hero-dot"
-						:class="{ 'home-hero-dot--on': heroDotIndex === i }"
-						@click="onHeroDotTap(i)"
-					/>
+				<view class="tab-hero-chip" @click="goSettings">
+					<text class="tab-hero-chip-text">教材</text>
 				</view>
 			</template>
 		</meng-tab-hero>
 
-		<home-char-showcase ref="charShowcase" class="tab-dock-overlap" />
-
 		<view class="tab-dock-overlap home-main">
-				<!-- <scroll-view scroll-x class="grade-scroll" :show-scrollbar="false">
-					<view class="grade-row">
-						<view
-							v-for="item in curriculumTabs"
-							:key="item.key"
-							class="grade-chip"
-							:class="{ 'grade-chip--on': isCurrentTab(item) }"
-							@click="pickCurriculum(item)"
-						>
-							<text class="grade-chip-text">{{ item.label }}</text>
-						</view>
+			<view class="daily-banner" @click="goDaily">
+				<image class="daily-banner-bg" :src="assets.entry.daily" mode="aspectFit" />
+				<view class="daily-banner-body">
+					<view class="daily-banner-text">
+						<text class="daily-banner-kicker">今天练什么</text>
+						<text class="daily-banner-title">今日继续学</text>
+						<text class="daily-banner-desc clamp-2">{{ dailyDesc }}</text>
 					</view>
-				</scroll-view> -->
-
-				<view class="daily-banner" @click="goDaily">
-					<image class="daily-banner-bg" :src="assets.entry.daily" mode="aspectFit" />
-					<view class="daily-banner-body">
-						<view class="daily-banner-text">
-							<text class="daily-banner-kicker">今日推荐</text>
-							<text class="daily-banner-title">每日一练</text>
-							<text class="daily-banner-desc clamp-2">{{ dailyDesc }}</text>
-						</view>
-						<view class="daily-banner-btn">
-							<text class="daily-banner-btn-text">{{ dailyBtnLabel }}</text>
-						</view>
+					<view class="daily-banner-btn">
+						<text class="daily-banner-btn-text">{{ dailyBtnLabel }}</text>
 					</view>
 				</view>
+			</view>
 
-				<view class="cta-row">
-					<view class="cta-btn cta-btn--textbook" @click="goTextbook">
-						<view class="cta-icon-ring">
-							<image class="cta-icon-img" :src="assets.entry.textbook" mode="aspectFit" />
-						</view>
-						<view class="cta-text-col">
-							<text class="cta-label">课本同步</text>
-							<text class="cta-sub">按课识字</text>
-						</view>
+			<view class="quick-grid">
+				<view class="quick-tile" @click="goTextbook">
+					<view class="quick-icon-ring quick-icon-ring--green">
+						<image class="quick-icon" :src="assets.entry.textbook" mode="aspectFit" />
 					</view>
-					<!-- <view class="cta-btn cta-btn--pinyin" @click="goPinyin">
-						<view class="cta-icon-ring">
-							<image class="cta-icon-img" :src="assets.tab.learnActive" mode="aspectFit" />
-						</view>
-						<view class="cta-text-col">
-							<text class="cta-label">拼音学习</text>
-							<text class="cta-sub">{{ pinyinCtaSub }}</text>
-						</view>
-					</view> -->
+					<text class="quick-label">课本同步</text>
 				</view>
-
-				<view class="quick-grid">
-					<view class="quick-tile" @click="goWritePractice">
-						<view class="quick-icon-ring quick-icon-ring--accent">
-							<image class="quick-icon" :src="assets.entry.strokeLab" mode="aspectFit" />
-						</view>
-						<text class="quick-label">写字练习</text>
+				<view class="quick-tile" @click="goWritePractice">
+					<view class="quick-icon-ring quick-icon-ring--accent">
+						<image class="quick-icon" :src="assets.entry.strokeLab" mode="aspectFit" />
 					</view>
-					<view class="quick-tile" @click="goGame">
-						<view class="quick-icon-ring quick-icon-ring--yellow">
-							<image class="quick-icon" :src="assets.entry.game" mode="aspectFit" />
-						</view>
-						<text class="quick-label">气球营</text>
-					</view>
-<!-- 					<view class="quick-tile" @click="goDictionary">
-						<view class="quick-icon-ring quick-icon-ring--sky">
-							<image class="quick-icon" :src="assets.tab.catalogActive" mode="aspectFit" />
-						</view>
-						<text class="quick-label">查字</text>
-					</view>
-					<view class="quick-tile" @click="goSettings">
-						<view class="quick-icon-ring quick-icon-ring--cream">
-							<image class="quick-icon" :src="assets.logoIcon" mode="aspectFit" />
-						</view>
-						<text class="quick-label">教材</text>
-					</view> -->
+					<text class="quick-label">写字练习</text>
 				</view>
-
-				<meng-ad-banner placement="home_banner" mock-title="和萌萌一起，每天识字一点点" />
-
-				<view class="dock-tip">
-					<meng-avatar pose="happy" size="xs" />
-					<view class="dock-tip-col">
-						<text class="dock-tip-text">{{ encourageText }}</text>
-						<text v-if="textbookVolumeLabel" class="dock-tip-sub">{{ textbookVolumeLabel }}</text>
+				<view class="quick-tile" @click="goGame">
+					<view class="quick-icon-ring quick-icon-ring--yellow">
+						<image class="quick-icon" :src="assets.entry.game" mode="aspectFit" />
 					</view>
+					<text class="quick-label">气球营</text>
 				</view>
+			</view>
+
+			<meng-ad-banner placement="home_banner" mock-title="和萌萌一起，每天识字一点点" />
 		</view>
 	</view>
 </template>
@@ -131,18 +65,15 @@
 <script>
 import { getCurriculumSummary } from '@/repositories/curriculum-repository.js'
 import { buildEncourageText } from '@/services/reward-service.js'
-import { isVipActive } from '@/utils/vip.js'
 import { startTextbookLearning } from '@/modules/literacy/usecases/start-textbook-learning.js'
 import { startWritePractice } from '@/modules/literacy/usecases/start-write-practice.js'
 import { startLiteracyGame } from '@/modules/literacy/usecases/start-literacy-game.js'
 import { startDailyTraining } from '@/modules/literacy/usecases/start-daily-training.js'
-import { getCurriculumPrefs, setCurriculumPrefs, formatGradeSemesterLabel, listHomeCurriculumTabs } from '@/utils/curriculum-storage.js'
+import { getCurriculumPrefs, formatGradeSemesterLabel } from '@/utils/curriculum-storage.js'
 import { countLearnedCharsForCurriculumPrefs } from '@/utils/user-progress-storage.js'
 import { buildDailyTrainingPlan, formatDailyPlanHomeSummary } from '@/services/daily-training-service.js'
 import tabMain from '@/mixins/tab-main-page.js'
 import MengTabHero from '@/components/meng-tab-hero.vue'
-import MengAvatar from '@/components/meng-avatar.vue'
-import HomeCharShowcase from '@/components/home-char-showcase.vue'
 import MengAdBanner from '@/components/meng-ad-banner.vue'
 import { MENG_ASSETS } from '@/utils/mengmeng-assets.js'
 import {
@@ -151,43 +82,31 @@ import {
 	playMengmengVoiceOnce,
 	stopMengmengVoice
 } from '@/utils/mengmeng-voice.js'
-import { isPinyinBlendTrainingEnabled } from '@/config/feature-flags.js'
-
-const HERO_POSES = ['wave', 'book', 'happy']
 
 export default {
-	components: { MengTabHero, MengAvatar, HomeCharShowcase, MengAdBanner },
+	components: { MengTabHero, MengAdBanner },
 	mixins: [tabMain],
 	data() {
 		return {
 			assets: MENG_ASSETS,
 			summary: '',
-			vipActive: false,
 			encourageText: '',
 			dailyDesc: '加载今日练习…',
 			dailyBtnLabel: '开始练习',
 			textbookVolumeLabel: '',
 			mascotFallback: false,
-			heroDotIndex: 0,
-			heroSlides: ['跟着课本，轻松识字', '边玩边练，每天进步一点点', '和萌萌一起认字'],
-			_welcomeTimer: null,
-			_heroCarouselTimer: null,
-			_heroResumeTimer: null,
-			curriculumTabs: listHomeCurriculumTabs()
+			_welcomeTimer: null
 		}
 	},
 	computed: {
-		pinyinCtaSub() {
-			return isPinyinBlendTrainingEnabled() ? '跟读与拼读' : '声母韵母跟读'
-		},
-		heroMascotPose() {
-			if (this.mascotFallback) return 'book'
-			return HERO_POSES[this.heroDotIndex % HERO_POSES.length] || 'wave'
-		}
-	},
-	watch: {
-		heroDotIndex() {
-			this.mascotFallback = false
+		heroSubtitle() {
+			const daily = String(this.dailyDesc || '').trim()
+			if (daily && daily !== '加载今日练习…' && !daily.includes('加载失败')) {
+				return daily
+			}
+			const vol = String(this.textbookVolumeLabel || '').trim()
+			if (vol) return `${vol} · 跟着课本轻松识字`
+			return this.encourageText || '和萌萌一起学汉字'
 		}
 	},
 	onReady() {
@@ -195,18 +114,10 @@ export default {
 	},
 	onShow() {
 		this.setTabBarIndex(0)
-		this.startHeroCarousel()
 		this.refresh()
 		this.scheduleWelcomeVoice()
-		this.$refs.charShowcase?.resumeShowcase?.()
 	},
 	onHide() {
-		this.$refs.charShowcase?.pauseShowcase?.()
-		this.stopHeroCarousel()
-		if (this._heroResumeTimer != null) {
-			clearTimeout(this._heroResumeTimer)
-			this._heroResumeTimer = null
-		}
 		if (this._welcomeTimer != null) {
 			clearTimeout(this._welcomeTimer)
 			this._welcomeTimer = null
@@ -233,32 +144,9 @@ export default {
 		onMascotError() {
 			this.mascotFallback = true
 		},
-		startHeroCarousel() {
-			this.stopHeroCarousel()
-			this._heroCarouselTimer = setInterval(() => {
-				if (!this.heroSlides.length) return
-				this.heroDotIndex = (this.heroDotIndex + 1) % this.heroSlides.length
-			}, 4500)
-		},
-		stopHeroCarousel() {
-			if (this._heroCarouselTimer != null) {
-				clearInterval(this._heroCarouselTimer)
-				this._heroCarouselTimer = null
-			}
-		},
-		onHeroDotTap(i) {
-			this.heroDotIndex = i
-			this.stopHeroCarousel()
-			if (this._heroResumeTimer != null) clearTimeout(this._heroResumeTimer)
-			this._heroResumeTimer = setTimeout(() => {
-				this.startHeroCarousel()
-				this._heroResumeTimer = null
-			}, 8000)
-		},
 		async refresh() {
 			this.summary = getCurriculumSummary()
 			this.textbookVolumeLabel = formatGradeSemesterLabel(getCurriculumPrefs())
-			this.vipActive = isVipActive()
 			const p = getCurriculumPrefs()
 			const learned = countLearnedCharsForCurriculumPrefs(p)
 			try {
@@ -272,36 +160,9 @@ export default {
 				this.dailyBtnLabel = '重试'
 			}
 			this.encourageText = buildEncourageText({ remain: 5 })
-			this.heroSlides = [
-				this.dailyDesc,
-				this.encourageText,
-				`${this.textbookVolumeLabel} · 跟着课本轻松识字`
-			]
-			this.heroDotIndex = 0
-		},
-		isCurrentTab(item) {
-			const p = getCurriculumPrefs()
-			const tv = item.textbook_version_id
-			const tvOk = tv == null || p.textbook_version_id === tv
-			return tvOk && Number(p.grade) === Number(item.grade) && p.semester === item.semester
-		},
-		pickCurriculum(item) {
-			const patch = { grade: item.grade, semester: item.semester }
-			if (item.textbook_version_id) patch.textbook_version_id = item.textbook_version_id
-			setCurriculumPrefs(patch)
-			this.refresh()
-		},
-		goVip() {
-			uni.navigateTo({ url: '/pages/vip/vip' })
 		},
 		goSettings() {
 			uni.navigateTo({ url: '/pages/settings/curriculum' })
-		},
-		goPinyin() {
-			uni.switchTab({ url: '/pages/pinyin/index' })
-		},
-		goDictionary() {
-			uni.switchTab({ url: '/pages/dictionary/index' })
 		},
 		goWritePractice() {
 			playMengmengVoice(MENG_VOICE.HOME_STROKE_LAB, { debounceMs: 200 }).catch(() => {})
@@ -334,75 +195,7 @@ export default {
 	padding-bottom: 8rpx;
 }
 
-.home-hero-dots {
-	display: flex;
-	justify-content: center;
-	gap: 10rpx;
-}
-
-.home-hero-dot {
-	width: 10rpx;
-	height: 10rpx;
-	border-radius: 50%;
-	background: rgba(92, 61, 46, 0.2);
-}
-
-.home-hero-dot--on {
-	width: 26rpx;
-	border-radius: 8rpx;
-	background: var(--meng-accent-solid);
-}
-
-.dock-glass {
-	margin: 0;
-	padding: 24rpx 22rpx 18rpx;
-	border-radius: 36rpx 36rpx 28rpx 28rpx;
-	background: var(--meng-glass-bg);
-	border: 2rpx solid var(--meng-glass-border);
-	box-shadow: 0 -8rpx 40rpx var(--meng-shadow), 0 12rpx 36rpx var(--meng-shadow);
-	/* #ifdef H5 */
-	backdrop-filter: blur(24px);
-	/* #endif */
-}
-
-.grade-scroll {
-	width: 100%;
-	margin-bottom: 20rpx;
-}
-
-.grade-row {
-	display: flex;
-	flex-direction: row;
-	white-space: nowrap;
-}
-
-.grade-chip {
-	display: inline-flex;
-	padding: 10rpx 24rpx;
-	margin-right: 12rpx;
-	border-radius: 999rpx;
-	background: var(--meng-card-solid);
-	border: 2rpx solid var(--meng-border);
-}
-
-.grade-chip--on {
-	background: var(--meng-chip-active-bg);
-	border-color: var(--meng-chip-active-border);
-	box-shadow: 0 4rpx 14rpx var(--meng-shadow-warm);
-}
-
-.grade-chip-text {
-	font-size: 24rpx;
-	color: var(--meng-text-muted);
-	font-weight: 500;
-}
-
-.grade-chip--on .grade-chip-text {
-	color: var(--meng-tab-active-text);
-	font-weight: 700;
-}
-
-/* 每日一练主卡片 */
+/* 今日继续学主卡 */
 .daily-banner {
 	position: relative;
 	display: flex;
@@ -491,82 +284,6 @@ export default {
 	white-space: nowrap;
 }
 
-.cta-row {
-	display: flex;
-	flex-direction: row;
-	gap: 16rpx;
-	margin-bottom: 20rpx;
-}
-
-.cta-btn {
-	flex: 1;
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	gap: 12rpx;
-	padding: 18rpx 16rpx;
-	border-radius: 24rpx;
-	box-shadow: 0 6rpx 20rpx var(--meng-shadow);
-}
-
-.cta-btn--write {
-	background: var(--meng-accent-solid);
-}
-
-.cta-btn--textbook {
-	background: var(--meng-leaf-soft);
-	border: 1rpx solid rgba(126, 200, 160, 0.35);
-}
-
-.cta-btn--pinyin {
-	background: #c8e8d4;
-	border: 1rpx solid rgba(126, 200, 160, 0.35);
-}
-
-.cta-icon-ring {
-	width: 56rpx;
-	height: 56rpx;
-	border-radius: 18rpx;
-	background: rgba(255, 255, 255, 0.55);
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	flex-shrink: 0;
-}
-
-.cta-icon-img {
-	width: 40rpx;
-	height: 40rpx;
-}
-
-.cta-text-col {
-	flex: 1;
-	min-width: 0;
-}
-
-.cta-label {
-	font-size: 28rpx;
-	font-weight: 800;
-	color: var(--meng-chocolate);
-}
-
-.cta-btn--write .cta-label,
-.cta-btn--write .cta-sub {
-	color: #fff;
-}
-
-.cta-sub {
-	display: block;
-	margin-top: 2rpx;
-	font-size: 20rpx;
-	color: var(--meng-text-secondary);
-	font-weight: 500;
-}
-
-.cta-btn--write .cta-sub {
-	color: rgba(255, 255, 255, 0.9);
-}
-
 .quick-grid {
 	display: flex;
 	flex-direction: row;
@@ -584,6 +301,10 @@ export default {
 	background: var(--meng-card-solid);
 	border: 1rpx solid var(--meng-border);
 	box-shadow: 0 4rpx 16rpx var(--meng-shadow);
+}
+
+.quick-tile:active {
+	opacity: 0.9;
 }
 
 .quick-icon-ring {
@@ -608,14 +329,6 @@ export default {
 	background: #fff4d8;
 }
 
-.quick-icon-ring--sky {
-	background: #e8f4fc;
-}
-
-.quick-icon-ring--cream {
-	background: var(--meng-banner-soft);
-}
-
 .quick-icon {
 	width: 48rpx;
 	height: 48rpx;
@@ -625,34 +338,5 @@ export default {
 	font-size: 22rpx;
 	font-weight: 700;
 	color: var(--meng-text-secondary);
-}
-
-.dock-tip {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	gap: 12rpx;
-	padding: 14rpx 16rpx;
-	border-radius: 18rpx;
-	background: var(--meng-tip-bg);
-	border: 1rpx solid var(--meng-border-warm);
-}
-
-.dock-tip-col {
-	flex: 1;
-	min-width: 0;
-}
-
-.dock-tip-text {
-	font-size: 24rpx;
-	color: var(--meng-tip-text);
-	line-height: 1.45;
-}
-
-.dock-tip-sub {
-	display: block;
-	margin-top: 4rpx;
-	font-size: 22rpx;
-	color: var(--meng-text-muted);
 }
 </style>

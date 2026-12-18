@@ -62,12 +62,21 @@ export function normDisplayPinyin(raw, hanzi) {
 
 /**
  * @param {Array<{ hanzi: string, pinyin?: string }>} pool
- * @param {{ maxPinyinRound?: number }} [opts]
+ * @param {{ maxPinyinRound?: number, preschool?: boolean, maxHear?: number }} [opts]
  * @returns {Array<{ type: 'hear_pick'|'see_py', target: { hanzi: string, pinyin: string } }>}
  */
 export function buildLessonQuizPlan(pool, opts = {}) {
-	const rows = orderedUniqueRows(pool)
+	let rows = orderedUniqueRows(pool)
 	if (!rows.length) return []
+	const preschool = !!opts.preschool
+	/** 幼小衔接：只听音找字，题量偏短（字少全测，字多最多 5） */
+	if (preschool) {
+		const maxHear = Number(opts.maxHear) > 0 ? Number(opts.maxHear) : 5
+		if (rows.length > maxHear) {
+			rows = shuffle(rows).slice(0, maxHear)
+		}
+		return shuffle(rows.map((row) => ({ type: 'hear_pick', target: row })))
+	}
 	const maxPy = Number(opts.maxPinyinRound) > 0 ? Number(opts.maxPinyinRound) : 16
 	const plan = []
 	for (const row of rows) {

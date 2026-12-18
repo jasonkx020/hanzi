@@ -11,94 +11,35 @@
 		:class="{ 'pinyin-page--letters': isLetterPinyinTab }"
 		:style="tabPageStyle"
 	>
-		<meng-tab-hero
-			:status-bar-px="statusBarHeight"
-			title="拼音"
-			subtitle="点格子，听读音"
-			avatar-pose="happy"
-		/>
+		<meng-status-bar-spacer :height-px="statusBarHeight" />
 
 		<view class="tab-dock-overlap pinyin-dock">
 			<view class="tab-dock-panel pinyin-dock-panel">
-				<scroll-view scroll-x class="pinyin-tab-scroll" :show-scrollbar="false">
-					<view class="pinyin-tab-row">
-						<view
-							v-for="item in tabList"
-							:key="item"
-							class="pinyin-tab-chip"
-							:class="{ 'pinyin-tab-chip--on': activeTab === item }"
-							@click="onPickTab(item)"
-						>
-							<text class="pinyin-tab-chip-emoji">{{ tabEmoji(item) }}</text>
-							<text class="pinyin-tab-chip-text">{{ (item) }}</text>
-						</view>
-					</view>
-				</scroll-view>
-
-				<view v-if="!autoReadRunning" class="pinyin-tap-guide">
-					<text class="pinyin-tap-guide-emoji">👆</text>
-					<text class="pinyin-tap-guide-text">点拼音格子，萌萌读给你听</text>
-				</view>
-
-				<view v-else class="pinyin-reading-banner">
-					<text class="pinyin-reading-banner-label">萌萌在读</text>
-					<text
-						class="pinyin-reading-banner-symbol font-pinyin"
-						:class="{ 'pinyin-reading-banner-symbol--empty': !autoReadActiveLabel }"
-					>{{ autoReadActiveLabel || '…' }}</text>
-				</view>
-
-				<view class="pinyin-mode-bar">
-					<scroll-view scroll-x class="pinyin-lab-scroll" :show-scrollbar="false">
-						<view class="pinyin-lab-row">
-							<view class="pinyin-lab-entry pinyin-lab-entry--initial" @click="goInitialLab">
-								<text class="pinyin-lab-entry-emoji">🔤</text>
-								<view class="pinyin-lab-entry-texts">
-									<text class="pinyin-lab-entry-title">声母乐园</text>
-									<text class="pinyin-lab-entry-sub">听音 · 学口型</text>
-								</view>
-								<text class="pinyin-lab-entry-arrow">›</text>
-							</view>
-							<view class="pinyin-lab-entry pinyin-lab-entry--vowel" @click="goVowelLab">
-								<text class="pinyin-lab-entry-emoji">🎵</text>
-								<view class="pinyin-lab-entry-texts">
-									<text class="pinyin-lab-entry-title">韵母乐园</text>
-									<text class="pinyin-lab-entry-sub">听音 · 学发音</text>
-								</view>
-								<text class="pinyin-lab-entry-arrow">›</text>
-							</view>
-							<view class="pinyin-lab-entry pinyin-lab-entry--tone" @click="goToneLab">
-								<text class="pinyin-lab-entry-emoji">🎼</text>
-								<view class="pinyin-lab-entry-texts">
-									<text class="pinyin-lab-entry-title">声调乐园</text>
-									<text class="pinyin-lab-entry-sub">听四声 · 学调号</text>
-								</view>
-								<text class="pinyin-lab-entry-arrow">›</text>
-							</view>
-							<view class="pinyin-lab-entry pinyin-lab-entry--whole" @click="goWholeLab">
-								<text class="pinyin-lab-entry-emoji">⭐</text>
-								<view class="pinyin-lab-entry-texts">
-									<text class="pinyin-lab-entry-title">整体认读乐园</text>
-									<text class="pinyin-lab-entry-sub">整音节 · 不用拼</text>
-								</view>
-								<text class="pinyin-lab-entry-arrow">›</text>
+				<!-- 占位：fixed 吸顶时撑开原位，避免内容上跳（Android 7 无可靠 sticky） -->
+				<view
+					v-if="pinyinStickyPinned"
+					class="pinyin-sticky-spacer"
+					:style="{ height: pinyinStickySpacerPx + 'px' }"
+				/>
+				<view
+					class="pinyin-sticky-head"
+					:class="{ 'pinyin-sticky-head--pinned': pinyinStickyPinned }"
+					:style="pinyinStickyHeadStyle"
+				>
+					<scroll-view scroll-x class="pinyin-tab-scroll" :show-scrollbar="false">
+						<view class="pinyin-tab-row">
+							<view
+								v-for="item in tabList"
+								:key="item"
+								class="pinyin-tab-chip"
+								:class="{ 'pinyin-tab-chip--on': activeTab === item }"
+								@tap.stop="onPickTab(item)"
+							>
+								<text class="pinyin-tab-chip-emoji">{{ tabEmoji(item) }}</text>
+								<text class="pinyin-tab-chip-text">{{ tabChipLabel(item) }}</text>
 							</view>
 						</view>
 					</scroll-view>
-				</view>
-
-				<view v-if="activeLegend.length" class="legend">
-					<text class="legend-title">颜色小提示</text>
-					<view class="legend-row">
-						<view
-							v-for="(leg, li) in activeLegend"
-							:key="li + '-' + leg.label"
-							class="legend-chip"
-							:style="{ backgroundColor: leg.bg, borderColor: leg.bd }"
-						>
-							<text class="legend-chip-text">{{ leg.label }}</text>
-						</view>
-					</view>
 				</view>
 
 				<view
@@ -106,7 +47,10 @@
 					:class="{ 'pinyin-scroll-wrap--letters': isLetterPinyinTab }"
 				>
 					<view v-if="isLetterPinyinTab" class="pinyin-body">
-						<view class="pinyin-content">
+						<view
+							class="pinyin-content"
+							:class="{ 'pinyin-content--pending': pinyinTabPending }"
+						>
 			<view v-if="mountedTabs['声母']" v-show="activeTab === '声母'" class="pinyin-tab-panel">
 				<view
 					v-for="sec in tabViewInitial"
@@ -115,7 +59,6 @@
 					:class="{ 'vowel-block--reading': autoReadSectionActive(sec.si, 'initial') }"
 				>
 					<text class="vowel-block-title">{{ sec.title }}</text>
-					<text v-if="sec.desc" class="whole-block-desc">{{ sec.desc }}</text>
 					<view class="pinyin-homework-strip">
 						<view
 							v-for="row in sec.rows"
@@ -131,6 +74,8 @@
 								<pinyin-four-lines-row
 									size="grid"
 									interactive
+									:flex-by-width="true"
+									:cell-height-rpx="116"
 									:scroll-anchor-id="row.scrollId"
 									:sheet-bg="row.sheetBg"
 									:sheet-bd="row.sheetBd"
@@ -167,6 +112,8 @@
 								<pinyin-four-lines-row
 									size="grid"
 									interactive
+									:flex-by-width="true"
+									:cell-height-rpx="116"
 									:scroll-anchor-id="row.scrollId"
 									:sheet-bg="row.sheetBg"
 									:sheet-bd="row.sheetBd"
@@ -183,10 +130,6 @@
 			<view v-if="mountedTabs['音调']" v-show="activeTab === '音调'" class="pinyin-tab-panel pinyin-tab-panel--tone">
 				<view v-for="block in toneTabBlocksData" :key="block.key" class="vowel-block vowel-block--tone">
 					<text class="vowel-block-title">{{ block.title }}</text>
-					<view class="tone-kid-tip">
-						<text class="tone-kid-tip-emoji">🎼</text>
-						<text class="tone-kid-tip-text">上面是「没声调」的原形四线格；下一行四格口诀：一声平、二声扬、三声拐弯、四声降，点格子听一听</text>
-					</view>
 					<view class="tone-wrap">
 						<view class="tone-header-row">
 							<view
@@ -232,15 +175,14 @@
 											@cell-click="onToneStemClick(row)"
 										/>
 									</view>
-									<text class="tone-stem-tag">原形</text>
 								</view>
 								<view class="pinyin-homework-wrap tone-pflr-wrap">
 									<pinyin-four-lines-row
 										size="tone"
 										interactive
 										:auto-wrap="false"
-										shrink-to-fit
-										:cell-height-rpx="168"
+										:flex-by-width="true"
+										:cell-height-rpx="116"
 										:scroll-anchor-id="autoReadScrollIdForToneRow(block.key, rowIdx)"
 										:highlight-column-index="autoReadToneHighlightCol(block.key, rowIdx)"
 										:syllables="toneRowDisplays(row)"
@@ -261,7 +203,6 @@
 					:class="{ 'vowel-block--reading': autoReadSectionActive(sec.si, 'whole') }"
 				>
 					<text class="vowel-block-title">{{ sec.title }}</text>
-					<text v-if="sec.desc" class="whole-block-desc">{{ sec.desc }}</text>
 					<view class="pinyin-homework-strip">
 						<view
 							v-for="row in sec.rows"
@@ -277,6 +218,8 @@
 								<pinyin-four-lines-row
 									size="grid"
 									interactive
+									:flex-by-width="true"
+									:cell-height-rpx="116"
 									:scroll-anchor-id="row.scrollId"
 									:sheet-bg="row.sheetBg"
 									:sheet-bd="row.sheetBd"
@@ -337,6 +280,9 @@
 										<pinyin-four-lines-row
 											size="tone"
 											interactive
+											:auto-wrap="false"
+											:flex-by-width="true"
+											:cell-height-rpx="116"
 											:scroll-anchor-id="row.scrollId"
 											:sheet-bg="row.sheetBg"
 											:sheet-bd="row.sheetBd"
@@ -349,28 +295,39 @@
 							</view>
 						</view>
 					</scroll-view>
-
-					<view v-if="blendTrainingEnabled" class="pinyin-footer">
-						<view class="pinyin-quick-row">
-							<view class="pinyin-quick-btn pinyin-quick-btn--drill" @click="goDrill">
-								<text class="pinyin-quick-emoji">🎯</text>
-								<text class="pinyin-quick-label">拼音闯关</text>
-								<text class="pinyin-quick-sub">玩游戏学拼音</text>
-							</view>
-							<view
-								class="pinyin-quick-btn pinyin-quick-btn--autoread"
-								:class="{ 'pinyin-quick-btn--autoread-on': autoReadRunning }"
-								@click="toggleAutoReadChain"
-							>
-								<text class="pinyin-quick-emoji">{{ autoReadRunning ? '⏹' : '▶️' }}</text>
-								<text class="pinyin-quick-label">{{ autoReadRunning ? '停下来' : '一起读' }}</text>
-								<text class="pinyin-quick-sub">{{ autoReadRunning ? '点萌萌也可以停' : '萌萌带读整页' }}</text>
-							</view>
-						</view>
-					</view>
 				</view>
 			</view>
 		</view>
+
+		<!-- 底栏挂在页面根下 + px 定位，避免 Android 7 在 dock 内 fixed/calc 失效滚到页头 -->
+		<view class="pinyin-footer" :style="pinyinFooterStyle">
+			<view class="pinyin-quick-row">
+				<view class="pinyin-quick-btn pinyin-quick-btn--drill" @click="goDrill">
+					<text class="pinyin-quick-emoji">🎯</text>
+					<text class="pinyin-quick-label">拼音闯关</text>
+				</view>
+				<view
+					class="pinyin-quick-btn pinyin-quick-btn--autoread"
+					:class="{ 'pinyin-quick-btn--autoread-on': autoReadRunning }"
+					@click="toggleAutoReadChain"
+				>
+					<text class="pinyin-quick-emoji">{{ autoReadRunning ? '⏹' : '▶️' }}</text>
+					<text class="pinyin-quick-label">{{ autoReadRunning ? '停下来' : '一起读' }}</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- 首次进入：两步轻量引导，只出现一次 -->
+		<view v-if="showPinyinGuide" class="pinyin-guide-mask" @touchmove.stop.prevent>
+			<view class="pinyin-guide-card" @click.stop>
+				<text class="pinyin-guide-title">{{ pinyinGuideTitle }}</text>
+				<text class="pinyin-guide-desc">{{ pinyinGuideDesc }}</text>
+				<view class="pinyin-guide-btn" @click="onPinyinGuideNext">
+					<text class="pinyin-guide-btn-txt">{{ pinyinGuideBtnText }}</text>
+				</view>
+			</view>
+		</view>
+
 		<!-- 连读跳动 logo：fixed 全屏层，置于页面 DOM 末尾以保证盖在最上 -->
 		<view
 			v-if="autoReadRunning && pinyinMascotReady"
@@ -439,7 +396,6 @@ const WHOLE_READING_SECTIONS = WHOLE_SECTIONS.map((s) => ({
 	symbols: s.symbols
 }))
 import {
-	playLocalPinyinNeutralThenTone1,
 	playToneGridCell,
 	stopLocalPinyinAudio
 } from '@/utils/play-pinyin-local-audio.js'
@@ -449,13 +405,14 @@ import { playWholeLabSymbol } from '@/utils/pinyin-whole-lab/play.js'
 import { speakBlendedPinyinSyllable } from '@/utils/hanzi-pinyin-blend-speak.js'
 import PinyinFourLinesRow from '@/components/pinyin-four-lines-row.vue'
 import MengAvatar from '@/components/meng-avatar.vue'
-import MengTabHero from '@/components/meng-tab-hero.vue'
+import MengStatusBarSpacer from '@/components/meng-status-bar-spacer.vue'
 import tabMain from '@/mixins/tab-main-page.js'
 import { MENG_ASSETS } from '@/utils/mengmeng-assets.js'
 import { MENG_VOICE, playMengmengVoiceOnce, stopMengmengVoice } from '@/utils/mengmeng-voice.js'
 import { measurePinyinScrollHeightPx } from '@/utils/pinyin-layout-compat.js'
 import { isPinyinBlendTrainingEnabled } from '@/config/feature-flags.js'
 import pinyinPlayScopeMixin, { PINYIN_PLAY_SCOPES } from '@/mixins/pinyin-play-scope.js'
+import { STORAGE_KEYS } from '@/constants/curriculum-schema.js'
 
 export default {
 	mixins: [tabMain, pinyinPlayScopeMixin],
@@ -463,12 +420,15 @@ export default {
 	components: {
 		PinyinFourLinesRow,
 		MengAvatar,
-		MengTabHero
+		MengStatusBarSpacer
 	},
 	data() {
 		return {
 			assets: MENG_ASSETS,
 			mengMascotIp: MENG_ASSETS.ip.book,
+			/** 拼音 Tab 首次蒙层引导 */
+			showPinyinGuide: false,
+			pinyinGuideStep: 0,
 			// tabList: ['声母', '韵母', '整体认读', '音调', '拼读练习'],
 			tabList: ['声母', '韵母', '整体认读', '音调'],
 			activeTab: '声母',
@@ -496,6 +456,15 @@ export default {
 			wholeReadingSections: WHOLE_READING_SECTIONS,
 			/** scroll-view 高度（px），旧版 Android WebView 需显式高度才能滚动 */
 			scrollAreaHeightPx: 0,
+			/** 字母 Tab：用 fixed 模拟吸顶（兼容 Android 7 WebView，无可靠 sticky） */
+			pinyinStickyPinned: false,
+			pinyinStickyHeadHeightPx: 48,
+			/** 未钉住时测得的左缘/宽度，钉住时原样套用，避免大小闪变 */
+			pinyinStickyFixedLeftPx: 0,
+			pinyinStickyFixedWidthPx: 0,
+			/** 页面滚动超过该值（px）后钉住芯片栏 */
+			pinyinStickyPinAtPx: 0,
+			_pinyinStickyMeasureTimer: null,
 			pinyinMascotReady: false,
 			/** 滚动到位后再显示，避免先错位再被顶回去 */
 			pinyinMascotPosReady: false,
@@ -519,8 +488,12 @@ export default {
 			_slotsWhole: [],
 			_slotsDrill: [],
 			_slotsTone: [],
-			mountedTabs: { 声母: true },
-			_measureScrollTimer: null
+			/** 字母 Tab 预挂载，避免首次切换时整页插入 DOM 造成闪动 */
+			mountedTabs: { 声母: true, 韵母: true, 整体认读: true, 音调: true },
+			/** 字母 Tab 互切时短暂藏内容，等滚顶后再显示，避免错位一帧 */
+			pinyinTabPending: false,
+			_measureScrollTimer: null,
+			_pinyinTabPendingTimer: null
 		}
 	},
 	created() {
@@ -557,16 +530,84 @@ export default {
 		isLetterPinyinTab() {
 			return !this.blendTrainingEnabled || this.activeTab !== '拼读练习'
 		},
+		/**
+		 * 钉住时仅改定位几何（用未钉住时测到的 left/width），
+		 * 不改 padding/边框，避免芯片大小闪变
+		 */
+		pinyinStickyHeadStyle() {
+			if (!this.isLetterPinyinTab || !this.pinyinStickyPinned) return {}
+			const top = Math.max(0, Number(this.statusBarHeight) || 0)
+			const left = Math.max(0, Number(this.pinyinStickyFixedLeftPx) || 0)
+			const width = Math.max(0, Number(this.pinyinStickyFixedWidthPx) || 0)
+			const style = {
+				position: 'fixed',
+				top: `${top}px`,
+				left: `${left}px`,
+				zIndex: 50,
+				margin: '0'
+			}
+			if (width > 0) style.width = `${width}px`
+			return style
+		},
+		/** 吸顶占位略高于实测高度，避免芯片栏阴影/边框压住下方标题 */
+		pinyinStickySpacerPx() {
+			const h = Math.max(48, Number(this.pinyinStickyHeadHeightPx) || 0)
+			return h + 12
+		},
+		/**
+		 * 贴底固定：bottom=0，用 paddingBottom 抬起按钮避开自定义 Tab，
+		 * 背景铺满到底，避免「悬在 Tab 上方」的空隙感（Android 7 用 px）
+		 */
+		pinyinFooterStyle() {
+			try {
+				const sys = uni.getSystemInfoSync()
+				const winW = Number(sys.windowWidth) || 375
+				const rpx = winW / 750
+				const safe = Number(sys.safeAreaInsets && sys.safeAreaInsets.bottom) || 0
+				/**
+				 * 紧贴浮动 Tab 顶：outer 底垫约 12 + 胶囊内容约 100 ≈ 110rpx 量级；
+				 * 再留 4rpx 缝。过大（118/168）会在按钮与 Tab 之间空一大截。
+				 */
+				/** 略高于贴底值，避免自定义 Tab 盖住底栏按钮边缘 */
+				const tabBarRpx = 84
+				const padBottom = Math.max(40, Math.round(tabBarRpx * rpx + safe))
+				return {
+					position: 'fixed',
+					left: '0',
+					right: '0',
+					bottom: '0',
+					paddingBottom: `${padBottom}px`,
+					zIndex: 40
+				}
+			} catch (_) {
+				return {
+					position: 'fixed',
+					left: '0',
+					right: '0',
+					bottom: '0',
+					paddingBottom: '100px',
+					zIndex: 40
+				}
+			}
+		},
 		pinyinScrollStyle() {
 			const h = this.scrollAreaHeightPx
 			if (h > 0) return { height: `${h}px`, flex: 'none' }
 			return { flex: '1', height: '0', minHeight: '200px' }
 		},
-		autoReadActiveLabel() {
-			return this.autoReadActiveSlot?.symbol || ''
-		},
 		autoReadActiveSection() {
 			return this.autoReadActiveSlot?.sectionTitle || ''
+		},
+		pinyinGuideTitle() {
+			return this.pinyinGuideStep === 0 ? '点格子听一听' : '一起读'
+		},
+		pinyinGuideDesc() {
+			return this.pinyinGuideStep === 0
+				? '点四线格上的拼音，萌萌会读给你听。'
+				: '点下面的「一起读」，萌萌带着你一格一格读完。'
+		},
+		pinyinGuideBtnText() {
+			return this.pinyinGuideStep === 0 ? '下一步' : '知道了'
 		},
 		/** 与页面格子一一对应（启动时已预计算） */
 		autoReadSlots() {
@@ -616,13 +657,20 @@ export default {
 	onReady() {
 		if (!this.isLetterPinyinTab) {
 			this.scheduleMeasureScrollHeight()
+		} else {
+			this.scheduleMeasurePinyinSticky(40)
+			this.scheduleMeasurePinyinSticky(200)
 		}
 	},
 	onPageScroll(e) {
-		if (!this.isLetterPinyinTab) return
+		if (!this.isLetterPinyinTab) {
+			if (this.pinyinStickyPinned) this.pinyinStickyPinned = false
+			return
+		}
 		const top = e && e.scrollTop
 		if (top != null && !Number.isNaN(top)) {
 			this._lastPinyinScrollTop = top
+			this.updatePinyinStickyPin(top)
 		}
 		this.handlePinyinScrollMotion()
 	},
@@ -634,6 +682,11 @@ export default {
 		}
 		this.scheduleMeasureScrollHeight(80)
 		this.scheduleMeasureScrollHeight(320)
+		if (this.isLetterPinyinTab) {
+			this.scheduleMeasurePinyinSticky(80)
+			this.scheduleMeasurePinyinSticky(280)
+		}
+		this.maybeShowPinyinGuide()
 		playMengmengVoiceOnce(MENG_VOICE.PINYIN_FOLLOW_START, 'meng_voice_pinyin_tab')
 			.catch(() => {})
 			.finally(() => {
@@ -646,6 +699,25 @@ export default {
 		stopMengmengVoice()
 		this.stopAutoReadChain()
 		this._pyPlay?.cancel()
+		this.revealPinyinTabContent()
+		if (this._pinyinStickyMeasureTimer != null) {
+			clearTimeout(this._pinyinStickyMeasureTimer)
+			this._pinyinStickyMeasureTimer = null
+		}
+	},
+	watch: {
+		autoReadRunning() {
+			if (!this.isLetterPinyinTab) return
+			this.scheduleMeasurePinyinSticky(80)
+		},
+		isLetterPinyinTab(v) {
+			if (!v) {
+				this.pinyinStickyPinned = false
+				return
+			}
+			this.scheduleMeasurePinyinSticky(80)
+			this.scheduleMeasurePinyinSticky(240)
+		}
 	},
 	methods: {
 		tabEmoji(tab) {
@@ -658,6 +730,12 @@ export default {
 			}
 			return map[String(tab || '')] || '📌'
 		},
+		/** 芯片短文案；内部 activeTab 键仍用完整名 */
+		tabChipLabel(tab) {
+			const t = String(tab || '')
+			if (t === '整体认读') return '整体'
+			return t
+		},
 		tabShortLabel(tab) {
 			const t = String(tab || '')
 			if (t === '整体认读') return '整体认读乐园'
@@ -666,18 +744,6 @@ export default {
 			if (t === '声母') return '声母乐园'
 			if (t === '韵母') return '韵母乐园'
 			return t
-		},
-		goInitialLab() {
-			uni.navigateTo({ url: '/pages/pinyin/initial-lab/index' })
-		},
-		goVowelLab() {
-			uni.navigateTo({ url: '/pages/pinyin/vowel-lab/index' })
-		},
-		goToneLab() {
-			uni.navigateTo({ url: '/pages/pinyin/tone-lab/index' })
-		},
-		goWholeLab() {
-			uni.navigateTo({ url: '/pages/pinyin/whole-lab/index' })
 		},
 		async refreshDrillPracticePool(userInitiated = false) {
 			if (!this.blendTrainingEnabled) return
@@ -713,48 +779,148 @@ export default {
 				this.drillPracticeLoading = false
 			}
 		},
+		clearPinyinTabPendingTimer() {
+			if (this._pinyinTabPendingTimer != null) {
+				clearTimeout(this._pinyinTabPendingTimer)
+				this._pinyinTabPendingTimer = null
+			}
+		},
+		revealPinyinTabContent() {
+			this.clearPinyinTabPendingTimer()
+			this.pinyinTabPending = false
+		},
 		onPickTab(tab) {
 			const next = String(tab || '')
 			if (!next) return
 			if (next === '拼读练习' && !this.blendTrainingEnabled) return
-			// if (next === '音调') {
-			// 	uni.navigateTo({ url: '/pages/pinyin/tone-lab/index' })
-			// 	return
-			// }
-			// if (next === '声母') {
-			// 	uni.navigateTo({ url: '/pages/pinyin/initial-lab/index' })
-			// 	return
-			// }
-			// if (next === '韵母') {
-			// 	uni.navigateTo({ url: '/pages/pinyin/vowel-lab/index' })
-			// 	return
-			// }
-			// if (next === '整体认读') {
-			// 	uni.navigateTo({ url: '/pages/pinyin/whole-lab/index' })
-			// 	return
-			// }
 			if (next === this.activeTab) return
 			if (this.autoReadRunning) {
 				this.stopAutoReadChain()
 			} else {
-				stopLocalPinyinAudio()
+				/** 互切时只取消会话，避免每次 destroy InnerAudio 拖慢切换 */
+				try {
+					this._pyPlay?.cancel?.()
+				} catch (_) {}
 			}
 			if (!this.mountedTabs[next]) {
 				this.$set(this.mountedTabs, next, true)
 			}
+			const prevWasLetter = this.isLetterPinyinTab
+			const scrollY = Number(this._lastPinyinScrollTop) || 0
 			this.activeTab = next
 			this.pinyinScrollTop = 0
-			this._lastPinyinScrollTop = 0
+			const nextIsLetter = this.isLetterPinyinTab
 			if (next === '拼读练习') {
+				this.revealPinyinTabContent()
+				this.pinyinStickyPinned = false
+				this._lastPinyinScrollTop = 0
 				this.scheduleMeasureScrollHeight()
+			} else if (prevWasLetter && nextIsLetter) {
+				/**
+				 * 声母/韵母等互切：保持吸顶；已在顶部则不 pageScrollTo。
+				 * 若在半页，先藏内容再滚顶，避免「新 Tab + 旧滚动位置」错位感。
+				 */
+				if (scrollY > 8) {
+					this.pinyinTabPending = true
+					this._lastPinyinScrollTop = 0
+					this.$nextTick(() => {
+						uni.pageScrollTo({
+							scrollTop: 0,
+							duration: 0,
+							complete: () => {
+								this._pinyinTabPendingTimer = setTimeout(() => {
+									this._pinyinTabPendingTimer = null
+									this.revealPinyinTabContent()
+								}, 16)
+							},
+							fail: () => this.revealPinyinTabContent()
+						})
+					})
+				} else {
+					this._lastPinyinScrollTop = 0
+					this.revealPinyinTabContent()
+				}
 			} else {
+				this.revealPinyinTabContent()
+				this.pinyinStickyPinned = false
+				this._lastPinyinScrollTop = 0
 				uni.pageScrollTo({ scrollTop: 0, duration: 0 })
+				this.scheduleMeasurePinyinSticky(60)
+				this.scheduleMeasurePinyinSticky(220)
 			}
 			if (this.autoReadPrefer) {
 				this.$nextTick(() => {
 					setTimeout(() => this.tryAutoStartReadChain(), 150)
 				})
 			}
+		},
+		scheduleMeasurePinyinSticky(delayMs) {
+			if (this._pinyinStickyMeasureTimer != null) {
+				clearTimeout(this._pinyinStickyMeasureTimer)
+			}
+			this._pinyinStickyMeasureTimer = setTimeout(() => {
+				this._pinyinStickyMeasureTimer = null
+				this.measurePinyinStickyHead()
+			}, Math.max(0, Number(delayMs) || 0))
+		},
+		measurePinyinStickyHead() {
+			if (!this.isLetterPinyinTab) {
+				this.pinyinStickyPinned = false
+				this.pinyinStickyPinAtPx = 0
+				return
+			}
+			const pinned = this.pinyinStickyPinned
+			this.$nextTick(() => {
+				try {
+					const q = uni.createSelectorQuery().in(this)
+					q.select('.pinyin-sticky-head').boundingClientRect()
+					q.selectViewport().scrollOffset()
+					q.exec((res) => {
+						const rect = res && res[0]
+						const scroll = res && res[1]
+						const scrollTop =
+							scroll && scroll.scrollTop != null
+								? Number(scroll.scrollTop)
+								: this._lastPinyinScrollTop || 0
+						const status = Math.max(0, Number(this.statusBarHeight) || 0)
+						if (rect && rect.height > 0) {
+							this.pinyinStickyHeadHeightPx = Math.max(40, Math.round(rect.height))
+							/** 未钉住：锁定阈值与钉住后要用的 left/width（与当前盒子完全一致） */
+							if (!pinned) {
+								this.pinyinStickyFixedLeftPx = Math.round(rect.left)
+								this.pinyinStickyFixedWidthPx = Math.round(rect.width)
+								this.pinyinStickyPinAtPx = Math.max(
+									0,
+									Math.round(rect.top + scrollTop - status)
+								)
+							}
+						}
+						this.updatePinyinStickyPin(scrollTop)
+					})
+				} catch (_) {
+					this.updatePinyinStickyPin(this._lastPinyinScrollTop || 0)
+				}
+			})
+		},
+		updatePinyinStickyPin(scrollTop) {
+			if (!this.isLetterPinyinTab) {
+				if (this.pinyinStickyPinned) this.pinyinStickyPinned = false
+				return
+			}
+			const pinAt = Number(this.pinyinStickyPinAtPx) || 0
+			const top = Number(scrollTop) || 0
+			/**
+			 * 去掉顶部英雄后 pinAt 常≈0：Tab 芯片栏始终钉在状态栏下。
+			 * 已钉住则保持，避免测高回写时反复 false/true 闪烁。
+			 */
+			const next = pinAt <= 0 ? true : top >= pinAt - 0.5
+			if (next && !(Number(this.pinyinStickyFixedWidthPx) > 0)) {
+				this.scheduleMeasurePinyinSticky(0)
+				return
+			}
+			if (next === this.pinyinStickyPinned) return
+			if (!next && this.pinyinStickyPinned && pinAt <= 0) return
+			this.pinyinStickyPinned = next
 		},
 		tryAutoStartReadChain() {
 			if (!this.autoReadPrefer || this.autoReadRunning) {
@@ -766,10 +932,32 @@ export default {
 		sleep(ms) {
 			return new Promise((r) => setTimeout(r, ms))
 		},
+		hasSeenPinyinGuide() {
+			try {
+				return !!uni.getStorageSync(STORAGE_KEYS.PINYIN_TAB_GUIDE_V1)
+			} catch (_) {
+				return false
+			}
+		},
+		maybeShowPinyinGuide() {
+			if (this.showPinyinGuide || this.hasSeenPinyinGuide()) return
+			this.pinyinGuideStep = 0
+			this.showPinyinGuide = true
+		},
+		onPinyinGuideNext() {
+			if (this.pinyinGuideStep < 1) {
+				this.pinyinGuideStep = 1
+				return
+			}
+			this.showPinyinGuide = false
+			try {
+				uni.setStorageSync(STORAGE_KEYS.PINYIN_TAB_GUIDE_V1, Date.now())
+			} catch (_) {}
+		},
 		async toggleAutoReadChain() {
 			if (this.autoReadRunning) {
 				this.stopAutoReadChain()
-				uni.showToast({ title: '已停止', icon: 'none', duration: 1600 })
+				uni.showToast({ title: '已停止', icon: 'none', duration: 1200 })
 				return
 			}
 			const g = await gateAndPrompt(VIP_FEATURE.PINYIN_AUTO_READ)
@@ -839,19 +1027,25 @@ export default {
 			const rowChanged = this._pinyinMascotLastRowId !== rowId
 			this._pinyinMascotLastRowId = rowId
 			if (rowChanged) {
-				this._pinyinMascotScrollAnim = true
 				this.pinyinMascotPosReady = false
 				this.clearPinyinMascotScrollTimers()
-				this.$nextTick(() => {
-					this.scrollAutoReadToRow(slot, () => {
-						this._pinyinMascotScrollAnim = false
+				const afterScroll = () => {
+					this._pinyinMascotScrollAnim = false
+					this.$nextTick(() => {
 						this.$nextTick(() => {
-							this.$nextTick(() => {
-								this.updatePinyinMascotPosition(true)
-							})
+							this.updatePinyinMascotPosition(true)
 						})
 					})
-				})
+				}
+				/** 仅连读跟滚；手动点读不上滑，避免点哪页就跳 */
+				if (this.autoReadRunning) {
+					this._pinyinMascotScrollAnim = true
+					this.$nextTick(() => {
+						this.scrollAutoReadToRow(slot, afterScroll)
+					})
+				} else {
+					afterScroll()
+				}
 			} else {
 				this.$nextTick(() => {
 					this.$nextTick(() => {
@@ -967,7 +1161,7 @@ export default {
 		onPinyinMascotTap() {
 			if (!this.autoReadRunning) return
 			this.stopAutoReadChain()
-			uni.showToast({ title: '已停止连读', icon: 'none', duration: 1600 })
+			uni.showToast({ title: '已停止', icon: 'none', duration: 1200 })
 		},
 		onPinyinScroll(e) {
 			const top = e && e.detail && e.detail.scrollTop
@@ -1128,12 +1322,14 @@ export default {
 					q.exec((res) => {
 						const wrap = res && res[0]
 						const foot = res && res[1]
+						const footH = foot && foot.height > 0 ? foot.height : 72
+						/** 固定底栏叠在 wrap 上，可视滚动区需扣掉底栏高度，避免末行被挡 */
+						const gap = 10
 						let h = 0
 						if (wrap && wrap.height > 40) {
-							h = Math.floor(wrap.height)
+							h = Math.floor(wrap.height - footH - gap)
 						} else if (wrap && wrap.top > 0 && winH > 0) {
-							const footH = foot && foot.height ? foot.height : 72
-							h = Math.floor(winH - wrap.top - footH - 8)
+							h = Math.floor(winH - wrap.top - footH - gap)
 						}
 						if (h > 80) {
 							const next = Math.max(80, Math.ceil(h))
@@ -1143,7 +1339,7 @@ export default {
 						} else {
 							const fallback = measurePinyinScrollHeightPx(
 								wrap && wrap.top > 0 ? Math.round(wrap.top) : 280,
-								foot && foot.height ? Math.round(foot.height) : 72
+								Math.round(footH)
 							)
 							if (fallback > 80 && fallback !== this.scrollAreaHeightPx) {
 								this.scrollAreaHeightPx = fallback
@@ -1191,6 +1387,17 @@ export default {
 		handleCellSpeak(symbol, opts = {}) {
 			const text = String(symbol || '').trim()
 			if (!text) return
+			/** 抑制同格连点 / 双 tap 叠播重音；换音节仍可立即打断 */
+			const speakKey = `${text}|${opts.asNeutral ? 1 : 0}`
+			const now = Date.now()
+			if (
+				this._lastCellSpeakKey === speakKey &&
+				now - (this._lastCellSpeakAt || 0) < 280
+			) {
+				return
+			}
+			this._lastCellSpeakKey = speakKey
+			this._lastCellSpeakAt = now
 			const slot =
 				this.findAutoReadSlot(text, opts.asNeutral) ||
 				this.buildPlaySlotFromClick(text, opts)
@@ -1271,7 +1478,7 @@ export default {
 				}
 				const blend = this.blendTrainingEnabled && this.activeTab === '拼读练习'
 				const useTone1Fb = this.activeTab === '声母' || this.activeTab === '韵母'
-				const ok = await speakBlendedPinyinSyllable(text, {
+				return speakBlendedPinyinSyllable(text, {
 					narrator,
 					useTone1Fb,
 					blend,
@@ -1279,9 +1486,6 @@ export default {
 					showFailToast: !this.autoReadRunning,
 					isCancelled
 				})
-				if (ok || blend) return ok
-				if (typeof isCancelled === 'function' && isCancelled()) return false
-				return playLocalPinyinNeutralThenTone1(text, useTone1Fb, { isCancelled })
 			}
 			const ok = await this.withPlayTimeout(playTask(), 7500)
 			/** 已被新点读取消时勿再 stop，避免掐掉下一音 */
@@ -1364,11 +1568,7 @@ export default {
 			}
 		},
 		goDrill() {
-			if (!this.blendTrainingEnabled) return
 			uni.navigateTo({ url: '/pages/pinyin/drill' })
-		},
-		goGuardian() {
-			uni.navigateTo({ url: '/pages/settings/guardian' })
 		}
 	}
 }
@@ -1385,26 +1585,76 @@ export default {
 	flex-direction: column;
 	box-sizing: border-box;
 	overflow: hidden;
+	overflow-x: hidden;
 	width: 100%;
+	max-width: 100%;
 }
 
-/* 字母 Tab：整页自然滚动，不用内层 scroll-view */
+/*
+ * 盖过 .tab-page-shell 的 padding-bottom:32，为固定「闯关/一起读」+ 自定义 Tab 留空
+ * （音调行更高，底栏曾挡住末行约一半）
+ */
+.pinyin-page.tab-page-shell {
+	padding-bottom: calc(320rpx + constant(safe-area-inset-bottom));
+	padding-bottom: calc(320rpx + env(safe-area-inset-bottom));
+}
+
+/* 字母 Tab：整页纵向滚动；禁止横向溢出（负 margin 曾导致左右滑） */
 .pinyin-page--letters {
 	height: auto;
 	max-height: none;
-	overflow: visible;
+	overflow-x: hidden;
+	overflow-y: visible;
+	max-width: 100%;
 }
 
 .pinyin-page--letters > .tab-dock-overlap.pinyin-dock,
 .pinyin-page--letters .pinyin-dock-panel {
 	flex: none;
 	min-height: auto;
+	overflow-x: hidden;
+	overflow-y: visible;
+	max-width: 100%;
+	box-sizing: border-box;
 }
 
 .pinyin-scroll-wrap--letters {
 	flex: none;
-	overflow: visible;
+	overflow-x: hidden;
+	overflow-y: visible;
 	min-height: auto;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+/* Tab 芯片：滚动后 fixed 悬停（不用 sticky，兼容 Android 7 WebView） */
+.pinyin-sticky-spacer {
+	flex-shrink: 0;
+	width: 100%;
+	pointer-events: none;
+}
+
+.pinyin-sticky-head {
+	flex-shrink: 0;
+	position: relative;
+	z-index: 20;
+	box-sizing: border-box;
+}
+
+/*
+ * 钉住 / 未钉视觉与盒模型完全一致（边框阴影始终在），
+ * 钉住只靠内联 position/left/width/top，禁止再改 padding/border
+ */
+.pinyin-page--letters .pinyin-sticky-head {
+	/* 不再用负 margin 撑出面板，避免整页可左右滑 */
+	margin: 0;
+	padding: 4rpx 0 10rpx;
+	width: 100%;
+	max-width: 100%;
+	background: var(--meng-glass-bg, rgba(255, 252, 248, 0.96));
+	border-bottom: 2rpx solid rgba(232, 213, 200, 0.65);
+	box-shadow: 0 8rpx 20rpx rgba(44, 36, 25, 0.06);
+	box-sizing: border-box;
 }
 
 .pinyin-body {
@@ -1412,8 +1662,17 @@ export default {
 	box-sizing: border-box;
 }
 
+.pinyin-page--letters .pinyin-content {
+	/* 与吸顶芯片栏再留一缝，避免第一节标题贴边被挡 */
+	padding-top: 8rpx;
+}
+
+.pinyin-content--pending {
+	opacity: 0;
+	pointer-events: none;
+}
+
 .pinyin-page .tab-dock-overlap {
-	margin-top: -20rpx;
 	width: 100%;
 }
 
@@ -1430,12 +1689,19 @@ export default {
 	flex-direction: column;
 }
 
+.pinyin-page--letters > .tab-dock-overlap.pinyin-dock {
+	overflow-x: hidden;
+	overflow-y: visible;
+}
+
 .pinyin-dock {
 	flex: 1;
 	min-height: 0;
 	display: flex;
 	flex-direction: column;
 	width: 100%;
+	max-width: 100%;
+	box-sizing: border-box;
 }
 
 .pinyin-dock-panel {
@@ -1443,6 +1709,13 @@ export default {
 	min-height: 0;
 	display: flex;
 	flex-direction: column;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+.pinyin-page--letters .pinyin-dock-panel {
+	overflow-x: hidden;
+	overflow-y: visible;
 }
 
 .pinyin-tab-scroll {
@@ -1461,6 +1734,7 @@ export default {
 .pinyin-tab-chip {
 	display: inline-flex;
 	flex-direction: row;
+	flex-wrap: nowrap;
 	align-items: center;
 	min-height: 72rpx;
 	padding: 14rpx 28rpx;
@@ -1468,6 +1742,7 @@ export default {
 	border-radius: 999rpx;
 	background: rgba(255, 240, 248, 0.92);
 	border: 3rpx solid rgba(255, 180, 200, 0.28);
+	white-space: nowrap;
 }
 
 .pinyin-tab-chip--on {
@@ -1478,14 +1753,18 @@ export default {
 }
 
 .pinyin-tab-chip-emoji {
+	flex-shrink: 0;
 	font-size: 28rpx;
 	line-height: 1;
+	white-space: nowrap;
 }
 
 .pinyin-tab-chip-text {
+	flex-shrink: 0;
 	font-size: 28rpx;
 	color: var(--meng-text-secondary);
 	font-weight: 600;
+	white-space: nowrap;
 }
 
 .pinyin-tab-chip--on .pinyin-tab-chip-text {
@@ -1493,157 +1772,66 @@ export default {
 	font-weight: 800;
 }
 
-.pinyin-tap-guide {
+.pinyin-guide-mask {
+	position: fixed;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	z-index: 10050;
 	display: flex;
-	flex-direction: row;
 	align-items: center;
 	justify-content: center;
-	margin-bottom: 14rpx;
-	padding: 18rpx 20rpx;
-	border-radius: 20rpx;
-	background: linear-gradient(135deg, #fff8e8 0%, #ffe8f4 100%);
-	border: 3rpx solid rgba(255, 180, 120, 0.35);
-	box-shadow: 0 6rpx 16rpx rgba(255, 140, 100, 0.12);
+	padding: 48rpx;
+	box-sizing: border-box;
+	background: rgba(40, 28, 24, 0.48);
 }
 
-.pinyin-tap-guide-emoji {
-	font-size: 36rpx;
-	line-height: 1;
-}
-
-.pinyin-tap-guide-text {
-	font-size: 28rpx;
-	font-weight: 700;
-	color: #8b4518;
-	line-height: 1.35;
-}
-
-.pinyin-reading-banner {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	justify-content: center;
-	margin-bottom: 14rpx;
-	padding: 18rpx 22rpx;
-	border-radius: 20rpx;
-	background: linear-gradient(135deg, #e8fff0 0%, #fff0f8 100%);
-	border: 3rpx solid rgba(90, 180, 130, 0.35);
-}
-
-.pinyin-reading-banner-label {
-	font-size: 28rpx;
-	font-weight: 700;
-	color: #2a8f5c;
-	flex-shrink: 0;
-}
-
-.pinyin-reading-banner-symbol {
-	font-size: 44rpx;
-	font-weight: 800;
-	color: #c44d6a;
-	line-height: 1.2;
-}
-
-.pinyin-reading-banner-symbol--empty {
-	font-size: 32rpx;
-	color: #9a8a80;
-}
-
-.pinyin-mode-bar {
-	display: flex;
-	flex-direction: column;
-	flex-shrink: 0;
-	margin-bottom: 14rpx;
-}
-
-.pinyin-lab-scroll {
+.pinyin-guide-card {
 	width: 100%;
-	margin-bottom: 4rpx;
+	max-width: 560rpx;
+	padding: 36rpx 32rpx 28rpx;
+	border-radius: 28rpx;
+	background: #fffdf9;
+	box-shadow: 0 16rpx 40rpx rgba(44, 36, 25, 0.18);
+	box-sizing: border-box;
 }
 
-.pinyin-lab-row {
-	display: inline-flex;
-	flex-direction: row;
-	padding: 4rpx 4rpx 8rpx;
-}
-
-.pinyin-lab-entry {
-	flex: 0 0 auto;
-	width: 280rpx;
-	min-width: 280rpx;
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	padding: 16rpx 14rpx;
-	border-radius: 22rpx;
-	border: 3rpx solid var(--meng-border-warm);
-	box-shadow: 0 8rpx 18rpx rgba(44, 36, 25, 0.06);
-}
-
-.pinyin-lab-entry--initial {
-	background: linear-gradient(135deg, #e8f4ff 0%, #f0fff8 100%);
-	border-color: rgba(110, 181, 255, 0.5);
-}
-
-.pinyin-lab-entry--vowel {
-	background: linear-gradient(135deg, #f5e8ff 0%, #ffe8f4 100%);
-	border-color: rgba(201, 122, 255, 0.5);
-}
-
-.pinyin-lab-entry--tone {
-	background: linear-gradient(135deg, #ffe8f4 0%, #fff8e8 100%);
-	border-color: rgba(255, 138, 171, 0.45);
-}
-
-.pinyin-lab-entry--whole {
-	background: linear-gradient(135deg, #fff8e8 0%, #fff5e0 100%);
-	border-color: rgba(232, 160, 32, 0.5);
-}
-
-.pinyin-lab-entry-emoji {
+.pinyin-guide-title {
+	display: block;
 	font-size: 36rpx;
+	font-weight: 800;
+	color: var(--meng-text, #2c2419);
+	margin-bottom: 12rpx;
 }
 
-.pinyin-lab-entry-texts {
-	flex: 1;
-	min-width: 0;
-}
-
-.pinyin-lab-entry-title {
+.pinyin-guide-desc {
 	display: block;
 	font-size: 28rpx;
+	color: var(--meng-text-secondary, #6d5e52);
+	line-height: 1.5;
+	margin-bottom: 28rpx;
+}
+
+.pinyin-guide-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 80rpx;
+	border-radius: 999rpx;
+	background: #ffd060;
+	box-shadow: 0 6rpx 14rpx rgba(44, 36, 25, 0.1);
+}
+
+.pinyin-guide-btn:active {
+	opacity: 0.92;
+	transform: scale(0.98);
+}
+
+.pinyin-guide-btn-txt {
+	font-size: 30rpx;
 	font-weight: 800;
-	color: #2c2419;
-}
-
-.pinyin-lab-entry-sub {
-	display: block;
-	margin-top: 2rpx;
-	font-size: 22rpx;
-	color: #6d5e52;
-}
-
-.pinyin-lab-entry-arrow {
-	font-size: 36rpx;
-	font-weight: 700;
-	color: #9a9088;
-	line-height: 1;
-}
-
-.pinyin-lab-entry--initial .pinyin-lab-entry-arrow {
-	color: #6eb5ff;
-}
-
-.pinyin-lab-entry--vowel .pinyin-lab-entry-arrow {
-	color: #c97aff;
-}
-
-.pinyin-lab-entry--tone .pinyin-lab-entry-arrow {
-	color: #ff8aab;
-}
-
-.pinyin-lab-entry--whole .pinyin-lab-entry-arrow {
-	color: #e8a020;
+	color: #fff;
 }
 
 .pinyin-auto-pill {
@@ -1688,6 +1876,9 @@ export default {
 	overflow: hidden;
 	display: flex;
 	flex-direction: column;
+	/* 底栏为 fixed，留白改由 measureScrollHeight 扣高 + .pinyin-content 底 padding */
+	padding-bottom: 0;
+	box-sizing: border-box;
 }
 
 /* 全页最上层浮动层（fixed），logo 不被 glass / scroll 裁切 */
@@ -1703,7 +1894,10 @@ export default {
 }
 
 .pinyin-content {
-	padding-bottom: 8rpx;
+	/* 字母 Tab 整页滚动时，末行需完全滚过固定底栏（含边线） */
+	padding-bottom: calc(160rpx + constant(safe-area-inset-bottom));
+	padding-bottom: calc(160rpx + env(safe-area-inset-bottom));
+	box-sizing: border-box;
 }
 
 .pinyin-tab-panel {
@@ -1711,22 +1905,32 @@ export default {
 	box-sizing: border-box;
 }
 
+/* 音调行含 stem+四声，比声母格更高；再多垫一点避免底栏边线仍压住末行 */
+.pinyin-tab-panel--tone {
+	padding-bottom: calc(160rpx + constant(safe-area-inset-bottom));
+	padding-bottom: calc(160rpx + env(safe-area-inset-bottom));
+}
+
 /* 拼音页放大四线格，便于 3–9 岁点读（触控目标 ≥ 88rpx） */
 .pinyin-content :deep(.pflr--grid) {
-	--pfl-cell-h: 184rpx;
+	--pfl-cell-h: 116rpx;
 }
 
 .pinyin-content :deep(.pflr--tone) {
-	--pfl-cell-h: 168rpx;
+	--pfl-cell-h: 116rpx;
 }
 
 .pinyin-footer {
-	flex-shrink: 0;
-	margin-top: 10rpx;
-	padding: 12rpx 6rpx 8rpx;
-	border-top: 3rpx solid var(--meng-border);
-	background: rgba(255, 252, 248, 0.96);
-	border-radius: 20rpx 20rpx 0 0;
+	/* position/left/right/bottom/paddingBottom/zIndex 由 pinyinFooterStyle 内联 */
+	padding-top: 6rpx;
+	padding-left: 28rpx;
+	padding-right: 28rpx;
+	box-sizing: border-box;
+	background: rgba(255, 252, 248, 0.98);
+	border-top: 2rpx solid var(--meng-border);
+	/* #ifdef H5 */
+	backdrop-filter: blur(12px);
+	/* #endif */
 }
 
 .pinyin-quick-row {
@@ -1734,16 +1938,21 @@ export default {
 	flex-direction: row;
 }
 
+.pinyin-quick-row .pinyin-quick-btn + .pinyin-quick-btn {
+	margin-left: 12rpx;
+}
+
 .pinyin-quick-btn {
 	flex: 1;
 	display: flex;
-	flex-direction: column;
+	flex-direction: row;
 	align-items: center;
 	justify-content: center;
-	min-height: 128rpx;
-	padding: 18rpx 12rpx 16rpx;
-	border-radius: 24rpx;
-	box-shadow: 0 10rpx 24rpx rgba(44, 36, 25, 0.1);
+	gap: 8rpx;
+	min-height: 72rpx;
+	padding: 12rpx 14rpx;
+	border-radius: 999rpx;
+	box-shadow: 0 6rpx 16rpx rgba(44, 36, 25, 0.08);
 }
 
 .pinyin-quick-btn:active {
@@ -1773,25 +1982,15 @@ export default {
 }
 
 .pinyin-quick-emoji {
-	font-size: 44rpx;
-	line-height: 1.15;
+	font-size: 28rpx;
+	line-height: 1;
 }
 
 .pinyin-quick-label {
-	margin-top: 6rpx;
-	font-size: 30rpx;
+	font-size: 28rpx;
 	font-weight: 800;
 	color: #fff;
-	text-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.12);
-}
-
-.pinyin-quick-sub {
-	margin-top: 4rpx;
-	font-size: 22rpx;
-	font-weight: 600;
-	color: rgba(255, 255, 255, 0.92);
-	line-height: 1.25;
-	text-align: center;
+	line-height: 1;
 }
 
 .pinyin-parent-link {
@@ -2098,42 +2297,6 @@ export default {
 	padding: 8rpx 0 8rpx 16rpx;
 	border-left: 8rpx solid var(--meng-accent-solid);
 }
-.whole-block-desc {
-	display: block;
-	font-size: 26rpx;
-	line-height: 1.55;
-	color: #5c554c;
-	margin-bottom: 16rpx;
-	padding: 0 8rpx 0 20rpx;
-}
-.tone-kid-tip {
-	display: flex;
-	flex-direction: row;
-	align-items: flex-start;
-	margin-bottom: 16rpx;
-	padding: 14rpx 16rpx;
-	border-radius: 20rpx;
-	background: linear-gradient(135deg, #fff8e8 0%, #fff3f8 100%);
-	border: 2rpx solid rgba(255, 180, 120, 0.35);
-	box-sizing: border-box;
-}
-
-.tone-kid-tip-emoji {
-	font-size: 34rpx;
-	line-height: 1.2;
-	margin-right: 10rpx;
-	flex-shrink: 0;
-}
-
-.tone-kid-tip-text {
-	flex: 1;
-	min-width: 0;
-	font-size: 24rpx;
-	line-height: 1.5;
-	color: #5c554c;
-	font-weight: 600;
-}
-
 .tone-wrap {
 	margin-bottom: 0;
 }
@@ -2226,59 +2389,45 @@ export default {
 	min-width: 0;
 }
 
-.tone-stem-tag {
-	font-size: 22rpx;
-	font-weight: 800;
-	color: #8a8278;
-}
-
 .tone-pflr-wrap {
 	width: 100%;
 	min-width: 0;
 }
 
-.tone-pflr-wrap :deep(.pflr-cols .pflr-cell:nth-child(1) .pflr-sheet) {
+/* 四声同一行：列底色染在 cell 上 */
+.tone-pflr-wrap :deep(.pflr-cols .pflr-cell:nth-child(1)) {
 	background: rgba(91, 155, 213, 0.1);
-	border-color: rgba(91, 155, 213, 0.38);
 }
 
-.tone-pflr-wrap :deep(.pflr-cols .pflr-cell:nth-child(2) .pflr-sheet) {
+.tone-pflr-wrap :deep(.pflr-cols .pflr-cell:nth-child(2)) {
 	background: rgba(112, 173, 71, 0.1);
-	border-color: rgba(112, 173, 71, 0.38);
 }
 
-.tone-pflr-wrap :deep(.pflr-cols .pflr-cell:nth-child(3) .pflr-sheet) {
+.tone-pflr-wrap :deep(.pflr-cols .pflr-cell:nth-child(3)) {
 	background: rgba(255, 192, 0, 0.12);
-	border-color: rgba(255, 192, 0, 0.45);
 }
 
-.tone-pflr-wrap :deep(.pflr-cols .pflr-cell:nth-child(4) .pflr-sheet) {
+.tone-pflr-wrap :deep(.pflr-cols .pflr-cell:nth-child(4)) {
 	background: rgba(237, 125, 49, 0.1);
-	border-color: rgba(237, 125, 49, 0.38);
 }
 
-.tone-pflr-wrap :deep(.pflr-cols .pflr-cell:nth-child(1) .pflr-glyph--tone) {
-	color: #4a8bc4;
+.tone-pflr-wrap :deep(.pflr-glyph--tone) {
+	color: #1e3a4c;
 }
 
-.tone-pflr-wrap :deep(.pflr-cols .pflr-cell:nth-child(2) .pflr-glyph--tone) {
-	color: #5a9a42;
+/* 点读只变字色，保持原方案 */
+.pinyin-tab-panel--tone :deep(.pflr-cell--reading) {
+	background-color: transparent;
+	box-shadow: none;
 }
 
-.tone-pflr-wrap :deep(.pflr-cols .pflr-cell:nth-child(3) .pflr-glyph--tone) {
-	color: #c99200;
-}
-
-.tone-pflr-wrap :deep(.pflr-cols .pflr-cell:nth-child(4) .pflr-glyph--tone) {
-	color: #d06828;
+.pinyin-tab-panel--tone :deep(.pflr-cell--reading .pflr-glyph),
+.pinyin-tab-panel--tone :deep(.pflr-cell--reading .pflr-glyph--tone) {
+	color: #c44d6a;
 }
 
 .tone-data-row--reading .tone-stem-chip {
-	box-shadow: 0 0 0 4rpx rgba(255, 138, 171, 0.35);
-}
-
-.tone-data-row--reading .tone-pflr-wrap :deep(.pflr-cell--reading .pflr-sheet) {
-	box-shadow: inset 0 0 0 3rpx rgba(196, 77, 106, 0.35);
+	box-shadow: none;
 }
 /* 作业本式：整块共用一行四线三格 */
 .pinyin-homework-strip {
@@ -2298,6 +2447,7 @@ export default {
 	border: none;
 	box-shadow: none;
 }
+
 .vowel-block--reading .vowel-block-title {
 	color: #c44d6a;
 	font-weight: 700;

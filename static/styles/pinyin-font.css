@@ -1,6 +1,8 @@
 /**
- * 汉语拼音常规体：jaywcjlove/pinyin-font（docs/pinyin-regular.ttf）
- * 授权见 static/fonts/Pinyin-Regular-LICENSE.txt（SIL Open Font License 1.1）
+ * 汉语拼音字体：jaywcjlove/pinyin-font
+ * 常规体授权见 static/fonts/Pinyin-Regular-LICENSE.txt
+ * 笔顺体授权见 static/fonts/Pinyin-Step-LICENSE.txt
+ * 二者均为 SIL Open Font License 1.1
  *
  * 全项目拼音（四线三格、纯文本）统一用本字体；App/小程序另见 utils/pinyin-font-loader.js
  */

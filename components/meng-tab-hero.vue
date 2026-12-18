@@ -42,7 +42,7 @@ export default {
 		title: { type: String, default: '' },
 		subtitle: { type: String, default: '' },
 		avatarPose: { type: String, default: 'happy' },
-		avatarSize: { type: String, default: 'lg' },
+		avatarSize: { type: String, default: 'md' },
 		heroBg: { type: String, default: () => MENG_ASSETS.heroBg },
 		/** 状态栏高度（px），不传则由 spacer 自行读取系统值 */
 		statusBarPx: { type: Number, default: 0 },

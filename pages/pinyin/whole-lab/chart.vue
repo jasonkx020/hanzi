@@ -24,7 +24,7 @@
 							class="chart-cells-item"
 							:symbol="sym"
 							category-tab="整体认读"
-							size="compact"
+							size="grid"
 							:active="playingKey === sec.sectionKey + sym"
 							@click="onPlay(sym, sec.sectionKey)"
 						/>

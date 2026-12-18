@@ -15,7 +15,7 @@
 			<meng-page-nav :title="lessonNavTitle" class="lesson-nav" :inset-status-bar="false" />
 			<view class="lesson-hero-card">
 				<view class="lesson-hero-top">
-					<text class="lesson-grade-chip">{{ gradeSemesterLabel }}</text>
+					<text class="lesson-grade-chip">{{ heroChipText }}</text>
 					<text class="lesson-progress-num">{{ progressNumText }}</text>
 				</view>
 				<view class="lesson-title-row">
@@ -32,18 +32,33 @@
 					<text class="lesson-stars-paren">)</text>
 				</view>
 				<view
-					v-if="quizPassedForLesson || pinyinQuizPassedForLesson || dictationPassedForLesson"
+					v-if="showProgressBadges"
 					class="lesson-progress-row"
 				>
-					<text v-if="dictationPassedForLesson" class="lesson-quiz-badge lesson-quiz-badge--dictation">听写已达标</text>
-					<text v-if="quizPassedForLesson" class="lesson-quiz-badge">小测已通过</text>
-					<text v-if="pinyinQuizPassedForLesson" class="lesson-quiz-badge lesson-quiz-badge--pinyin">拼音已通过</text>
+					<template v-if="isPreschool">
+						<text v-if="quizPassedForLesson" class="lesson-quiz-badge">找对啦</text>
+					</template>
+					<template v-else>
+						<text v-if="dictationPassedForLesson" class="lesson-quiz-badge lesson-quiz-badge--dictation">听写已达标</text>
+						<text v-if="quizPassedForLesson" class="lesson-quiz-badge">小测已通过</text>
+						<text v-if="pinyinQuizPassedForLesson" class="lesson-quiz-badge lesson-quiz-badge--pinyin">拼音已通过</text>
+					</template>
 				</view>
 			</view>
 		</view>
 
-		<view class="lesson-sheet">
-			<view v-if="lessonPinyinChunks.length" class="pinyin-block">
+		<view class="lesson-sheet" :class="{ 'lesson-sheet--preschool': isPreschool }">
+			<view
+				v-if="isPreschool && playTipText"
+				class="rj-content-box rj-content-box--play"
+				@tap="onTapSpeakRjContent"
+			>
+				<text class="rj-content-label">一起玩</text>
+				<text class="rj-content-body">{{ playTipText }}</text>
+				<text class="rj-content-parent">请爸爸妈妈一起玩 · 点这里听一听</text>
+			</view>
+
+			<view v-if="!isPreschool && lessonPinyinChunks.length" class="pinyin-block">
 				<text class="pinyin-block-title">本课字母</text>
 				<view
 					v-for="(chunk, ci) in lessonPinyinChunks"
@@ -60,17 +75,43 @@
 				</view>
 			</view>
 
-			<view v-if="lessonChars.length" class="card-grid-wrap">
+			<view v-if="isPreschool && lessonChars.length" class="preschool-wall-head">
+				<text class="preschool-wall-title">今天要认的字</text>
+				<view
+					class="preschool-listen-chip"
+					:class="{ 'preschool-listen-chip--on': listeningAll }"
+					@tap.stop="onListenAll"
+				>
+					<text class="preschool-listen-chip-txt">{{ listeningAll ? '正在听…' : '听一听' }}</text>
+				</view>
+			</view>
+
+			<view
+				v-if="lessonChars.length"
+				class="card-grid-wrap"
+				:class="{ 'card-grid-wrap--preschool': isPreschool }"
+			>
 				<view
 					v-for="(row, i) in lessonChars"
+					:id="'lesson-char-' + i"
 					:key="row.id != null ? row.id : i"
 					class="cell"
-					:class="cellClassList(row)"
+					:class="[
+						cellClassList(row),
+						{
+							'cell--preschool': isPreschool,
+							'cell--speaking': isPreschool && speakingHanzi === cellHanzi(row)
+						}
+					]"
 				>
-					<view v-if="isLearned(row.hanzi)" class="cell-learned-badge" aria-label="已学">
+					<view v-if="isLearned(row.hanzi)" class="cell-learned-badge" :aria-label="isPreschool ? '认过啦' : '已学'">
 						<text class="cell-learned-badge-icon">✓</text>
 					</view>
-					<view class="cell-py-row" @tap.stop="onCellPyTap(row)">
+					<view
+						v-if="!isPreschool"
+						class="cell-py-row"
+						@tap.stop="onCellPyTap(row)"
+					>
 						<text class="cell-py-hint">拼音 · 点读</text>
 						<pinyin-four-lines-row
 							:syllables="pyTokens(row)"
@@ -85,7 +126,33 @@
 			</view>
 
 			<view v-else-if="!lessonPinyinItems.length" class="empty-lesson">
-				<text class="empty-text">本课暂无生字数据，请在「课本同步学」或教材设置中检查课次与字库。</text>
+				<text class="empty-text">{{ emptyLessonText }}</text>
+			</view>
+
+			<!-- 学前：找一找紧跟字墙，避免滚到底才发现 -->
+			<view v-if="isPreschool && lessonChars.length" class="preschool-find-block">
+				<view
+					class="preschool-cta preschool-cta--primary"
+					:class="{ 'preschool-cta--passed': quizPassedForLesson }"
+					@click="onMiniQuiz"
+				>
+					<text class="preschool-cta-emoji">🔎</text>
+					<text class="preschool-cta-label">{{ quizPassedForLesson ? '找对啦 · 再玩' : '找一找' }}</text>
+				</view>
+				<view class="mode-row mode-row--preschool-more">
+					<view class="mode-tile mode-tile--write" @click="onWritePractice">
+						<text class="mode-emoji">✍️</text>
+						<text class="mode-label">写一写</text>
+					</view>
+					<view
+						class="mode-tile mode-tile--dictation"
+						:class="{ 'mode-tile--passed': dictationPassedForLesson }"
+						@click="onDictation"
+					>
+						<text class="mode-emoji">✏️</text>
+						<text class="mode-label">听写</text>
+					</view>
+				</view>
 			</view>
 
 			<view class="meng-tip">
@@ -94,8 +161,8 @@
 			</view>
 		</view>
 
-		<view v-if="showModeRow" class="lesson-practice-card">
-			<text class="lesson-practice-title">本课练习</text>
+		<view v-if="showModeRow && !isPreschool" class="lesson-practice-card">
+			<text class="lesson-practice-title">{{ practiceTitleText }}</text>
 			<view class="mode-row">
 				<template v-if="lessonChars.length">
 					<view
@@ -130,8 +197,10 @@
 			:visible="charDrawerVisible"
 			:hanzi="charDrawerHanzi"
 			:pinyin="charDrawerPinyin"
+			:preschool-mode="isPreschool"
 			@close="closeCharDrawer"
 			@detail="onCharDrawerDetail"
+			@replay="onCharDrawerReplay"
 		/>
 	</view>
 </template>
@@ -175,9 +244,10 @@ import {
 } from '@/utils/user-lesson-progress-storage.js'
 import { orderedUniqueSymbols } from '@/utils/lesson-pinyin-quiz-plan.js'
 import { logHanziSpeak } from '@/utils/hanzi-speak-debug-log.js'
-import { playOpusForDisplayPinyin } from '@/utils/play-pinyin-local-audio.js'
+import { playOpusForDisplayPinyin, sleep } from '@/utils/play-pinyin-local-audio.js'
 import pinyinPlayScopeMixin, { PINYIN_PLAY_SCOPES } from '@/mixins/pinyin-play-scope.js'
 import { speakChinese } from '@/utils/speak-hanzi.js'
+import { playLessonTargetReading } from '@/utils/lesson-mode-play-target.js'
 import PinyinFourLinesRow from '@/components/pinyin-four-lines-row.vue'
 import LessonCharDrawer from '@/components/lesson-char-drawer.vue'
 import MengAvatar from '@/components/meng-avatar.vue'
@@ -210,6 +280,8 @@ export default {
 			rjLessonIdx: null,
 			/** 人教 JSON 该篇 content */
 			rjContent: '',
+			/** 幼小衔接单元主题（儿童向，如「我的身体」） */
+			unitThemeChild: '',
 			/** 本课是否曾达到小测通关线（课级 storage，与「已学」字计数独立） */
 			quizPassedForLesson: false,
 			/** 本课拼音小测是否通关 */
@@ -223,10 +295,22 @@ export default {
 			writingHanziMap: Object.create(null),
 			literacyHanziMap: Object.create(null),
 			/** 本课多音缓存（hanzi → 1|0） */
-			polyHanziMap: Object.create(null)
+			polyHanziMap: Object.create(null),
+			/** 幼小衔接：本课连读中 */
+			listeningAll: false,
+			/** 幼小衔接：就地点读高亮字 */
+			speakingHanzi: '',
+			speakingClearTimer: null
 		}
 	},
 	computed: {
+		isPreschool() {
+			const p = getCurriculumPrefs()
+			return (
+				p.textbook_version_id === TEXTBOOK_VERSION_IDS.MOE_JIBENZIBIAO_300 ||
+				Number(p.grade) === 0
+			)
+		},
 		lessonNavTitle() {
 			const h = String(this.hint || '').trim()
 			return h || '课次字卡'
@@ -234,17 +318,51 @@ export default {
 		gradeSemesterLabel() {
 			return formatGradeSemesterLabel(getCurriculumPrefs())
 		},
+		heroChipText() {
+			if (this.isPreschool) {
+				return this.unitThemeChild || '一起认字'
+			}
+			return this.gradeSemesterLabel
+		},
+		playTipText() {
+			return String(this.rjContent || '')
+				.replace(/\s+/g, ' ')
+				.trim()
+		},
 		starFilled() {
 			const t = this.totalChars
 			if (!t) return 0
 			return Math.min(5, Math.round((this.learnedCount / t) * 5))
 		},
 		progressNumText() {
+			if (this.isPreschool) {
+				if (this.totalChars > 0) {
+					if (this.learnedCount >= this.totalChars) return '今天这几个字都贴好啦'
+					return `已经认过 ${this.learnedCount} 个啦`
+				}
+				return '点大字听一听'
+			}
 			if (this.totalChars > 0) return `已学 ${this.learnedCount}/${this.totalChars} 字`
 			if (this.lessonPinyinItems.length) {
 				return `本课 ${this.lessonPinyinItems.length} 个拼音`
 			}
 			return '已学 0/0 字'
+		},
+		showProgressBadges() {
+			if (this.isPreschool) return !!this.quizPassedForLesson
+			return !!(
+				this.quizPassedForLesson ||
+				this.pinyinQuizPassedForLesson ||
+				this.dictationPassedForLesson
+			)
+		},
+		practiceTitleText() {
+			return this.isPreschool ? '一起玩' : '本课练习'
+		},
+		emptyLessonText() {
+			return this.isPreschool
+				? '这课还没有字哦'
+				: '本课暂无生字数据，请在「课本同步学」或教材设置中检查课次与字库。'
 		},
 		lessonPinyinChunks() {
 			const list = Array.isArray(this.lessonPinyinItems) ? this.lessonPinyinItems : []
@@ -259,6 +377,9 @@ export default {
 			return !!(this.lessonChars.length || this.canPinyinQuiz)
 		},
 		followTipText() {
+			if (this.isPreschool) {
+				return '点大字，听一听；再点「找一找」，和萌萌玩游戏'
+			}
 			if (this.lessonPinyinItems.length && !this.lessonChars.length) {
 				return this.canPinyinQuiz
 					? '点四线格听读音；点「拼音小测」检查掌握'
@@ -285,11 +406,41 @@ export default {
 		)
 	},
 	onHide() {
+		this.listeningAll = false
+		this.clearSpeakingHighlight()
 		this.closeCharDrawer()
+	},
+	beforeUnmount() {
+		this.clearSpeakingHighlight()
 	},
 	methods: {
 		refreshStatusBarPx() {
 			this.statusBarPx = getMengNavMetrics().statusBarPx
+		},
+		cellHanzi(row) {
+			return String(row && row.hanzi != null ? row.hanzi : '')
+				.trim()
+				.charAt(0)
+		},
+		clearSpeakingHighlight() {
+			if (this.speakingClearTimer != null) {
+				clearTimeout(this.speakingClearTimer)
+				this.speakingClearTimer = null
+			}
+			this.speakingHanzi = ''
+		},
+		flashSpeakingHanzi(hanzi) {
+			const h = String(hanzi || '').trim().charAt(0)
+			if (!h) return
+			if (this.speakingClearTimer != null) {
+				clearTimeout(this.speakingClearTimer)
+				this.speakingClearTimer = null
+			}
+			this.speakingHanzi = h
+			this.speakingClearTimer = setTimeout(() => {
+				this.speakingClearTimer = null
+				if (this.speakingHanzi === h) this.speakingHanzi = ''
+			}, 480)
 		},
 		async _lessonLoadQuery(query) {
 			const rjRaw = query?.rjLesson
@@ -311,9 +462,19 @@ export default {
 			if (this.isLearned(row.hanzi)) list.push('cell-learned')
 			return list
 		},
-		onCellCharTap(row) {
+		async onCellCharTap(row) {
 			const hanzi = String(row && row.hanzi ? row.hanzi : '').trim().charAt(0)
 			if (!hanzi) return
+			this.listeningAll = false
+			/** 幼小衔接：就地播读，不弹抽屉复显 */
+			if (this.isPreschool) {
+				this.flashSpeakingHanzi(hanzi)
+				const py = this.pyShow(row)
+				await this._pyPlay.run(({ isCancelled }) =>
+					playLessonTargetReading(hanzi, py && py !== '-' ? py : '', { isCancelled })
+				)
+				return
+			}
 			/** 先停课页点读，避免与抽屉共用 InnerAudio 互相掐断 */
 			try {
 				this._pyPlay?.cancel?.()
@@ -333,6 +494,10 @@ export default {
 			this.closeCharDrawer()
 			this.openChar({ hanzi, pinyin })
 		},
+		onCharDrawerReplay() {
+			/** 再听由抽屉内播放；此处仅打断本课连读 */
+			this.listeningAll = false
+		},
 		onCellPyTap(row) {
 			this.onTapSpeakPinyin(row)
 		},
@@ -342,8 +507,9 @@ export default {
 			if (tokens.length) return tokens
 			return s ? [s] : []
 		},
-		/** 写字表优先蓝，识字表橙，其它默认 */
+		/** 写字表优先蓝，识字表橙，其它默认；幼小衔接不着色 */
 		charColorClass(row) {
+			if (this.isPreschool) return ''
 			const h = String(row && row.hanzi != null ? row.hanzi : '')
 				.trim()
 				.charAt(0)
@@ -351,6 +517,17 @@ export default {
 			if (this.writingHanziMap[h]) return 'cell-char--writing'
 			if (this.literacyHanziMap[h]) return 'cell-char--literacy'
 			return ''
+		},
+		/** 单元名「第二单元·我的身体」→ 儿童主题「我的身体」 */
+		preschoolThemeFromUnit(unitName, unitTheme) {
+			const name = String(unitName || '').trim()
+			const i = name.indexOf('·')
+			if (i >= 0) {
+				const child = name.slice(i + 1).trim()
+				if (child) return child
+			}
+			const theme = String(unitTheme || '').trim()
+			return theme || name || '一起认字'
 		},
 		pinyinInkFor(row) {
 			const h = String(row && row.hanzi != null ? row.hanzi : '')
@@ -408,6 +585,7 @@ export default {
 					this.lessonPinyinItems = []
 					this.totalChars = 0
 					this.rjContent = ''
+					this.unitThemeChild = ''
 					this.hint = '课次字卡'
 					this.polyHanziMap = Object.create(null)
 					this.setLessonNavTitle()
@@ -415,6 +593,7 @@ export default {
 				}
 				this.hint = String(item.title || '课次字卡')
 				this.rjContent = String(item.content != null ? item.content : '').trim()
+				this.unitThemeChild = this.preschoolThemeFromUnit(item.unitName, item.unitTheme)
 				this.lessonChars = buildLessonCharRowsFromRenjiaoItem(item)
 				this.lessonPinyinItems = buildLessonPinyinItemsFromRenjiaoItem(item)
 				this.totalChars = this.lessonChars.length
@@ -423,6 +602,7 @@ export default {
 				return
 			}
 			this.rjContent = ''
+			this.unitThemeChild = ''
 			this.lessonPinyinItems = []
 			const rows = await queryCurriculumChars(getCurriculumPrefs())
 			this.lessonChars = rows.filter((r) => String(r.lesson_hint || '未分课次') === this.hint)
@@ -550,12 +730,83 @@ export default {
 			putLessonQuizTransfer({
 				lessonTitle: this.hint,
 				rjLessonIdx: this.rjLessonIdx,
-				rows
+				rows,
+				preschoolMode: !!this.isPreschool
 			})
 			let q = ''
 			if (this.rjLessonIdx != null) q = `rjLesson=${encodeURIComponent(String(this.rjLessonIdx))}`
 			else q = `hint=${encodeURIComponent(this.hint || '')}`
 			uni.navigateTo({ url: `/pages/literacy/lesson-quiz?${q}` })
+		},
+		scrollSpeakingCellIntoView(index) {
+			const i = Number(index)
+			if (!Number.isFinite(i) || i < 0) return
+			this.$nextTick(() => {
+				try {
+					const q = uni.createSelectorQuery().in(this)
+					q.select(`#lesson-char-${i}`).boundingClientRect()
+					q.selectViewport().scrollOffset()
+					q.exec((res) => {
+						const rect = res && res[0]
+						const offset = res && res[1]
+						if (!rect || !offset) return
+						let winH = 640
+						try {
+							winH = uni.getSystemInfoSync().windowHeight || winH
+						} catch (_) {}
+						const visibleTop = 96
+						const visibleBottom = winH - 48
+						if (rect.top >= visibleTop && rect.bottom <= visibleBottom) return
+						const target = Math.max(0, offset.scrollTop + rect.top - winH * 0.3)
+						uni.pageScrollTo({ scrollTop: target, duration: 180 })
+					})
+				} catch (e) {
+					console.warn('[lesson] scrollSpeakingCellIntoView', e)
+				}
+			})
+		},
+		async onListenAll() {
+			if (!this.lessonChars.length) return
+			/** 再点一次可停下，避免小屏连读时无法中断 */
+			if (this.listeningAll) {
+				this.listeningAll = false
+				try {
+					this._pyPlay?.cancel?.()
+				} catch (_) {}
+				this.clearSpeakingHighlight()
+				return
+			}
+			this.closeCharDrawer()
+			this.listeningAll = true
+			/** 字间停顿：给孩子跟上节奏（播完后再空约 1 秒） */
+			const gapMs = 1100
+			try {
+				for (let i = 0; i < this.lessonChars.length; i++) {
+					if (!this.listeningAll) break
+					const row = this.lessonChars[i]
+					const hanzi = String(row.hanzi || '').trim().charAt(0)
+					if (!hanzi) continue
+					if (this.speakingClearTimer != null) {
+						clearTimeout(this.speakingClearTimer)
+						this.speakingClearTimer = null
+					}
+					this.speakingHanzi = hanzi
+					this.scrollSpeakingCellIntoView(i)
+					const py = this.pyShow(row)
+					await this._pyPlay.run(({ isCancelled }) =>
+						playLessonTargetReading(hanzi, py && py !== '-' ? py : '', {
+							isCancelled: () => isCancelled() || !this.listeningAll
+						})
+					)
+					if (!this.listeningAll) break
+					await sleep(gapMs)
+				}
+			} catch (e) {
+				console.warn('[lesson] onListenAll', e)
+			} finally {
+				this.listeningAll = false
+				this.clearSpeakingHighlight()
+			}
 		},
 		async onPinyinQuiz() {
 			const symbols = orderedUniqueSymbols(this.lessonPinyinItems)
@@ -777,6 +1028,13 @@ export default {
 	border: 1rpx solid #eee;
 }
 
+.rj-content-box--play {
+	background: #fff8f0;
+	border: 2rpx solid rgba(255, 180, 120, 0.45);
+	border-radius: 20rpx;
+	margin-bottom: 18rpx;
+}
+
 .rj-content-box:active {
 	opacity: 0.88;
 }
@@ -788,6 +1046,12 @@ export default {
 	margin-bottom: 8rpx;
 }
 
+.rj-content-box--play .rj-content-label {
+	font-size: 24rpx;
+	font-weight: 800;
+	color: #c44d6a;
+}
+
 .rj-content-body {
 	display: block;
 	font-size: 26rpx;
@@ -795,6 +1059,162 @@ export default {
 	line-height: 1.65;
 	white-space: pre-wrap;
 	word-break: break-all;
+}
+
+.rj-content-box--play .rj-content-body {
+	font-size: 30rpx;
+	font-weight: 600;
+	color: var(--meng-text, #2c2419);
+	line-height: 1.5;
+}
+
+.rj-content-parent {
+	display: block;
+	margin-top: 10rpx;
+	font-size: 20rpx;
+	color: var(--meng-text-muted, #8a8076);
+	line-height: 1.35;
+}
+
+.preschool-wall-head {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12rpx;
+	margin: 4rpx 0 12rpx;
+}
+
+.preschool-wall-title {
+	flex: 1;
+	min-width: 0;
+	font-size: 28rpx;
+	font-weight: 800;
+	color: var(--meng-text, #2c2419);
+	letter-spacing: 0.5rpx;
+}
+
+.preschool-listen-chip {
+	flex-shrink: 0;
+	padding: 10rpx 22rpx;
+	border-radius: 999rpx;
+	background: #7eb8ff;
+	box-shadow: 0 4rpx 12rpx rgba(64, 140, 220, 0.25);
+}
+
+.preschool-listen-chip:active {
+	opacity: 0.9;
+	transform: scale(0.97);
+}
+
+.preschool-listen-chip--on {
+	background: #5a9de8;
+	box-shadow: 0 0 0 4rpx rgba(126, 184, 255, 0.45);
+}
+
+.preschool-listen-chip-txt {
+	font-size: 24rpx;
+	font-weight: 800;
+	color: #fff;
+	letter-spacing: 0.5rpx;
+}
+
+.preschool-find-block {
+	margin-top: 16rpx;
+	display: flex;
+	flex-direction: column;
+	gap: 10rpx;
+}
+
+.preschool-cta-col {
+	display: flex;
+	flex-direction: column;
+	gap: 12rpx;
+}
+
+.preschool-cta {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	gap: 12rpx;
+	padding: 22rpx 20rpx;
+	border-radius: 22rpx;
+	box-shadow:
+		0 8rpx 18rpx rgba(44, 36, 25, 0.1),
+		inset 0 2rpx 0 rgba(255, 255, 255, 0.4);
+}
+
+.preschool-cta:active {
+	opacity: 0.92;
+	transform: scale(0.98);
+}
+
+.preschool-cta--primary {
+	background: #ffd060;
+	min-height: 96rpx;
+}
+
+.preschool-cta--passed {
+	box-shadow:
+		0 8rpx 18rpx rgba(44, 36, 25, 0.1),
+		inset 0 0 0 3rpx rgba(255, 255, 255, 0.85);
+}
+
+.preschool-cta--secondary {
+	background: #7eb8ff;
+	min-height: 80rpx;
+}
+
+.preschool-cta-emoji {
+	font-size: 36rpx;
+	line-height: 1;
+}
+
+.preschool-cta-label {
+	font-size: 34rpx;
+	font-weight: 800;
+	color: rgba(255, 255, 255, 0.98);
+	text-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.12);
+	letter-spacing: 1rpx;
+}
+
+.mode-row--preschool-more {
+	margin-top: 4rpx;
+}
+
+.card-grid-wrap--preschool .cell--preschool {
+	flex: 0 0 46%;
+	width: 46%;
+	max-width: 46%;
+	margin: 8rpx 4% 8rpx 0;
+	padding: 28rpx 12rpx 24rpx;
+}
+
+.card-grid-wrap--preschool .cell--preschool:nth-child(3n) {
+	margin-right: 4%;
+}
+
+.card-grid-wrap--preschool .cell--preschool:nth-child(2n) {
+	margin-right: 0;
+}
+
+.cell--preschool .cell-char {
+	font-size: 112rpx;
+}
+
+.cell--speaking {
+	border-color: rgba(126, 184, 255, 0.95);
+	background: #eef6ff;
+	box-shadow: 0 8rpx 20rpx rgba(64, 140, 220, 0.22);
+	transform: scale(1.04);
+	transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease,
+		border-color 0.18s ease;
+	z-index: 2;
+}
+
+.cell--preschool.cell--speaking .cell-char {
+	color: #2f6fed;
 }
 
 .lesson-sub {

@@ -29,7 +29,7 @@
 					class="mark-syllable-cell"
 					:symbol="currentQ.bare"
 					category-tab="韵母"
-					size="grid"
+					size="tone"
 					:interactive="false"
 				/>
 				<text class="mark-bare-hint">没有声调的拼音（四线格书写）</text>

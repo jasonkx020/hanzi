@@ -14,8 +14,8 @@
 			avatar-pose="curious"
 		>
 			<template #actions>
-				<view class="tab-hero-btn" @click="goSettings">
-					<text class="tab-hero-btn-icon">⚙️</text>
+				<view class="tab-hero-chip" @click="goSettings">
+					<text class="tab-hero-chip-text">教材</text>
 				</view>
 			</template>
 		</meng-tab-hero>
@@ -29,7 +29,7 @@
 						class="hanzi-input"
 						type="text"
 						maxlength="12"
-						placeholder="输入汉字，如「萌」"
+						placeholder="打一个字，如「天」"
 						confirm-type="search"
 						@confirm="runHanziLookup"
 					/>
@@ -37,190 +37,239 @@
 						<text class="search-go-text">查</text>
 					</view>
 				</view>
-				<view
-					class="quick-pill quick-pill--rad"
-					:class="{ 'quick-pill--on': radicalPanelOn }"
-					@click="toggleRadicalPanel"
-				>
-					<text class="quick-pill-emoji">📖</text>
-					<text class="quick-pill-label">部首检索</text>
-				</view>
+				<text v-if="multiCharHint" class="search-multi-hint">{{ multiCharHint }}</text>
 			</view>
 
-		<!-- 部首候选字置顶：选中部首后最先看到，滚动详情时仍吸顶 -->
+			<!-- 部首候选字置顶：选中部首后最先看到 -->
 			<view
-				v-if="radicalPanelOn && radicalFilter && radicalHits.length"
+				v-if="moreFindOpen && radicalPanelOn && radicalFilter && radicalHits.length"
 				class="glass-card radical-hits-top"
 			>
-			<view class="radical-hits-top-head">
-				<text class="radical-hits-top-title">部首「{{ radicalFilter }}」</text>
-				<text class="radical-hits-top-count">共 {{ radicalHits.length }} 字 · 点字查看</text>
-			</view>
-			<view class="radical-grid radical-grid--top">
-				<view
-					v-for="(row, i) in radicalHits"
-					:key="row.id != null ? row.id : `${row.hanzi}-${i}`"
-					class="rad-cell"
-					:class="{ 'rad-cell--active': activeEntry && activeEntry.hanzi === row.hanzi }"
-					@click="selectGridChar(row.hanzi)"
-				>
-					<text class="rad-cell-char">{{ row.hanzi }}</text>
+				<view class="radical-hits-top-head">
+					<text class="radical-hits-top-title">部首「{{ radicalFilter }}」</text>
+					<text class="radical-hits-top-count">共 {{ radicalHits.length }} 字 · 点字查看</text>
+				</view>
+				<view class="radical-grid radical-grid--top">
+					<view
+						v-for="(row, i) in radicalHits"
+						:key="row.id != null ? row.id : `${row.hanzi}-${i}`"
+						class="rad-cell"
+						:class="{ 'rad-cell--active': activeEntry && activeEntry.hanzi === row.hanzi }"
+						@click="selectGridChar(row.hanzi)"
+					>
+						<text class="rad-cell-char">{{ row.hanzi }}</text>
+					</view>
 				</view>
 			</view>
-		</view>
 
-			<view v-if="radicalPanelOn" class="glass-card radical-panel">
-			<text class="radical-title">按部首筛选 · 全年级识字表 {{ radicalBrowseChars.length }} 字</text>
-			<view class="radical-chips">
-				<text
-					v-for="r in radicalOptions"
-					:key="r"
-					class="rad-chip"
-					:class="radicalFilter === r ? 'rad-chip-on' : ''"
-					@click="pickRadical(r)"
-				>{{ r }}</text>
+			<view v-if="moreFindOpen && radicalPanelOn" class="glass-card radical-panel">
+				<text class="radical-title">点一个偏旁，再点下面的字</text>
+				<text class="radical-sub">全年级识字表 {{ radicalBrowseChars.length }} 字</text>
+				<view class="radical-chips">
+					<text
+						v-for="r in radicalOptions"
+						:key="r"
+						class="rad-chip"
+						:class="radicalFilter === r ? 'rad-chip-on' : ''"
+						@click="pickRadical(r)"
+					>{{ r }}</text>
+				</view>
+				<text v-if="radicalFilter && !radicalHits.length" class="radical-count radical-count--empty">
+					该部首暂无候选字，请换部首
+				</text>
 			</view>
-			<text v-if="radicalFilter && !radicalHits.length" class="radical-count radical-count--empty">
-				该部首暂无候选字，请换部首
-			</text>
-		</view>
 
 			<view v-if="loadingEntry" class="glass-card loading-card">
 				<text class="loading-text">加载中…</text>
 			</view>
 			<view v-else-if="activeEntry" class="glass-card result-card">
-			<!-- 左：田字格动画；右：拼音与结构等（并排省纵向空间，便于一屏看完） -->
-			<view class="hero-top-row">
-				<view class="hero-top-left" @click="playActiveDictionaryPinyin">
-					<view class="tianzi-wrap-cnchar" :style="dictStrokeWrapStyle">
-						<canvas
-							v-if="dictStrokeReady && !dictAnimFallback"
-							id="dict-stroke-box"
-							canvas-id="dict-stroke-box"
-							class="dict-stroke-canvas"
-							disable-scroll
-							:style="dictStrokeCanvasStyle"
-						/>
-						<text v-else-if="dictStrokeReady && dictAnimFallback" class="hero-char-fallback">{{ displayHanzi }}</text>
-						<text v-else class="hero-char-fallback">{{ displayHanzi }}</text>
+				<view class="hero-top-row">
+					<view class="hero-top-left" @click="playActiveDictionaryPinyin">
+						<view class="tianzi-wrap-cnchar" :style="dictStrokeWrapStyle">
+							<canvas
+								v-if="dictStrokeReady && !dictAnimFallback"
+								id="dict-stroke-box"
+								canvas-id="dict-stroke-box"
+								class="dict-stroke-canvas"
+								disable-scroll
+								:style="dictStrokeCanvasStyle"
+							/>
+							<text
+								v-else-if="dictStrokeReady && dictAnimFallback"
+								class="hero-char-fallback"
+							>{{ displayHanzi }}</text>
+							<text v-else class="hero-char-fallback">{{ displayHanzi }}</text>
+						</view>
+						<text class="hero-listen-tip">点大字听读音</text>
 					</view>
-				</view>
-				<view class="hero-top-right">
-					<view class="meta-compact" @click="playActiveDictionaryPinyin">
-						<view class="meta-compact-row meta-compact-row-py">
-							<text class="meta-compact-k">拼音</text>
-							<view class="meta-compact-v meta-py-wrap">
-								<view v-if="pinyinReadingList.length" class="meta-py-row meta-py-rows-stack">
-									<view
-										v-for="(tok, ti) in pinyinReadingList"
-										:key="'dict-py-' + ti + '-' + tok"
-										class="meta-py-line-row"
-									>
-										<text
-											v-if="pinyinReadingList.length > 1"
-											class="meta-py-line-label"
-										>读音{{ ti + 1 }}</text>
-										<pinyin-four-lines-row
-											class="meta-py-line-core"
-											:syllables="[tok]"
-											size="md"
-										/>
+					<view class="hero-top-right">
+						<view class="meta-compact">
+							<view class="meta-compact-row meta-compact-row-py" @click="playActiveDictionaryPinyin">
+								<text class="meta-compact-k">拼音</text>
+								<view class="meta-compact-v meta-py-wrap">
+									<view v-if="pinyinReadingList.length" class="meta-py-row meta-py-rows-stack">
+										<view
+											v-for="(tok, ti) in pinyinReadingList"
+											:key="'dict-py-' + ti + '-' + tok"
+											class="meta-py-line-row"
+										>
+											<text
+												v-if="pinyinReadingList.length > 1"
+												class="meta-py-line-label"
+											>读音{{ ti + 1 }}</text>
+											<pinyin-four-lines-row
+												class="meta-py-line-core"
+												:syllables="[tok]"
+												size="md"
+											/>
+										</view>
 									</view>
+									<text v-else class="meta-py-fallback font-pinyin">{{ pinyinDisplayPlain }}</text>
 								</view>
-								<text v-else class="meta-py-fallback font-pinyin">{{ pinyinDisplayPlain }}</text>
+								<view class="meta-compact-speak" @click.stop="playActiveDictionaryPinyin">
+									<image
+										class="meta-compact-speak-img"
+										:src="dictSpeakerIconSrc"
+										mode="aspectFit"
+									/>
+								</view>
+							</view>
+							<view class="meta-write-link" @click.stop="goWritePractice">
+								<text class="meta-write-link-text">书写练习</text>
+								<text class="meta-write-link-arrow">›</text>
+							</view>
+							<view v-if="showResultMoreMeta" class="meta-more-block">
+								<view class="meta-compact-row">
+									<text class="meta-compact-k">结构</text>
+									<text class="meta-compact-v">{{ activeEntry.structure }}</text>
+								</view>
+								<view class="meta-compact-row">
+									<text class="meta-compact-k">笔画</text>
+									<text class="meta-compact-v">{{ activeEntry.strokes }}</text>
+								</view>
+								<view
+									v-if="activeEntry.tradForm"
+									class="meta-compact-row meta-compact-row-trad"
+								>
+									<text class="meta-compact-k">繁体</text>
+									<text class="meta-compact-v">{{ activeEntry.tradForm }}</text>
+								</view>
+							</view>
+							<view class="meta-more-toggle" @click.stop="showResultMoreMeta = !showResultMoreMeta">
+								<text class="meta-more-toggle-txt">{{
+									showResultMoreMeta ? '收起更多' : '结构 · 笔画等'
+								}}</text>
 							</view>
 						</view>
-						<view class="meta-write-link" @click.stop="goWritePractice">
-							<text class="meta-write-link-text">书写练习</text>
-							<text class="meta-write-link-arrow">›</text>
-						</view>
-						<view class="meta-compact-row">
-							<text class="meta-compact-k">结构</text>
-							<text class="meta-compact-v">{{ activeEntry.structure }}</text>
-						</view>
-						<view class="meta-compact-row">
-							<text class="meta-compact-k">笔画</text>
-							<text class="meta-compact-v">{{ activeEntry.strokes }}</text>
-						</view>
-						<view v-if="activeEntry.tradForm" class="meta-compact-row meta-compact-row-trad">
-							<text class="meta-compact-k">繁体</text>
-							<text class="meta-compact-v">{{ activeEntry.tradForm }}</text>
-						</view>
-						<!-- <view class="meta-compact-speak" @click.stop="playActiveDictionaryPinyin">
-							<image class="meta-compact-speak-img" :src="dictSpeakerIconSrc" mode="aspectFit" />
-						</view> -->
 					</view>
 				</view>
-			</view>
-			<view class="stroke-box">
-				<text class="stroke-title">笔顺分解</text>
-				<text v-if="activeEntry.strokeShapes" class="stroke-glyphs">{{ activeEntry.strokeShapes }}</text>
-				<text v-if="activeEntry.strokeNames" class="stroke-names">{{ activeEntry.strokeNames }}</text>
-				<text class="stroke-desc">{{ strokeHint }}</text>
-			</view>
-			<view v-if="activeEntry.explainText" class="explain-box">
-				<text class="explain-title">释义</text>
-				<text class="explain-body">{{ activeEntry.explainText }}</text>
-			</view>
-			<view class="words-box">
-				<text class="words-title">组词</text>
-				<view class="words-wrap">
-					<text v-for="(w, idx) in activeEntry.words" :key="`${w}-${idx}`" class="word-chip">{{ w }}</text>
+				<view class="stroke-box">
+					<text class="stroke-title">笔顺 · 正在一笔一笔写</text>
+					<text v-if="activeEntry.strokeShapes" class="stroke-glyphs">{{
+						activeEntry.strokeShapes
+					}}</text>
+					<text v-if="activeEntry.strokeNames" class="stroke-names">{{
+						activeEntry.strokeNames
+					}}</text>
+					<text class="stroke-desc">{{ strokeHint }}</text>
+				</view>
+				<view v-if="activeEntry.explainText" class="explain-box">
+					<text class="explain-title">释义</text>
+					<text class="explain-body">{{ activeEntry.explainText }}</text>
+				</view>
+				<view class="words-box">
+					<text class="words-title">组词</text>
+					<view v-if="hasResultWords" class="words-wrap">
+						<text
+							v-for="(w, idx) in activeEntry.words"
+							:key="`${w}-${idx}`"
+							class="word-chip"
+						>{{ w }}</text>
+					</view>
+					<text v-else class="words-empty">这个字还没有组词</text>
+				</view>
+				<view class="card-actions">
+					<button class="notebook-btn" type="primary" @click="addToNotebook">加入生字本</button>
 				</view>
 			</view>
-			<view class="card-actions">
-				<button class="notebook-btn" type="primary" @click="addToNotebook">加入生字本</button>
+			<view v-else-if="lookupMissed" class="glass-card empty-card empty-card--slim">
+				<text class="empty-title">这个字暂时还不会</text>
+				<text class="empty-sub">换一个字，或点下面试试「天」</text>
+				<view class="empty-demo" @click="tryDemoChar">
+					<text class="empty-demo-text">试试「天」</text>
+				</view>
 			</view>
-			</view>
-			<view v-else class="glass-card empty-card">
-				<meng-avatar class="empty-logo" pose="curious" size="md" />
-				<text class="empty-title">查一查汉字</text>
-				<text class="empty-desc">
-					输入汉字看笔顺动画、拼音与组词；也可按部首从当前字库里找字。
-				</text>
+			<view v-else class="glass-card empty-card empty-card--slim">
+				<text class="empty-title">打一个字，点右边的「查」</text>
 				<view class="empty-demo" @click="tryDemoChar">
 					<text class="empty-demo-text">试试「天」</text>
 				</view>
 			</view>
 
-			<view class="glass-card detective" @click="playDetective">
-				<view class="detective-icon-wrap">
-					<meng-avatar pose="book" size="sm" />
+			<view class="glass-card more-find">
+				<view class="more-find-head" @click="moreFindOpen = !moreFindOpen">
+					<text class="more-find-title">其他找法</text>
+					<text class="more-find-arrow">{{ moreFindOpen ? '▲' : '▼' }}</text>
 				</view>
-				<view class="detective-main">
-					<text class="detective-label">汉字小侦探</text>
-					<text class="detective-clue">{{ currentDetective.clue }}</text>
-					<text class="detective-hint">点我揭晓并查看该字</text>
-				</view>
-			</view>
-
-			<view class="glass-card advanced">
-				<view class="advanced-head" @click="showPinyinTools = !showPinyinTools">
-					<text class="advanced-toggle">
-						{{ showPinyinTools ? '收起拼音筛选' : '拼音筛选（进阶）' }}
-					</text>
-					<text class="advanced-arrow">{{ showPinyinTools ? '▲' : '▼' }}</text>
-				</view>
-				<text class="curriculum-hint">{{ summary }}</text>
-				<view v-if="showPinyinTools" class="advanced-body">
-				<input
-					v-model="pinyinKeyword"
-					class="pinyin-filter-input"
-					type="text"
-					placeholder="筛选拼音，如 tian"
-					confirm-type="search"
-				/>
-				<text class="filter-tip">匹配到 {{ filteredChars.length }} 字</text>
-				<view v-if="filteredChars.length" class="filter-grid">
+				<view v-if="moreFindOpen" class="more-find-body">
 					<view
-						v-for="(row, i) in filteredChars"
-						:key="row.id != null ? row.id : i"
-						class="filter-cell"
-						@click="selectGridChar(row.hanzi)"
+						class="quick-pill quick-pill--rad"
+						:class="{ 'quick-pill--on': radicalPanelOn }"
+						@click="toggleRadicalPanel"
 					>
-						<text class="filter-cell-char">{{ row.hanzi }}</text>
+						<text class="quick-pill-emoji">📖</text>
+						<text class="quick-pill-label">部首检索</text>
+					</view>
+					<view class="detective detective--slim" @click="playDetective">
+						<text class="detective-emoji">🔎</text>
+						<view class="detective-main">
+							<text class="detective-label">汉字小侦探</text>
+							<text class="detective-clue clamp-1">{{ currentDetective.clue }}</text>
+						</view>
+						<text class="detective-hint">揭晓 ›</text>
+					</view>
+					<view class="advanced">
+						<view class="advanced-head" @click="showPinyinTools = !showPinyinTools">
+							<text class="advanced-toggle">
+								{{ showPinyinTools ? '收起拼音筛选' : '拼音筛选（进阶）' }}
+							</text>
+							<text class="advanced-arrow">{{ showPinyinTools ? '▲' : '▼' }}</text>
+						</view>
+						<view v-if="showPinyinTools" class="advanced-body">
+							<input
+								v-model="pinyinKeyword"
+								class="pinyin-filter-input"
+								type="text"
+								placeholder="输入拼音，例如 tian（不要声调）"
+								confirm-type="search"
+							/>
+							<text v-if="pinyinKeywordTrimmed" class="filter-tip"
+								>匹配到 {{ filteredChars.length }} 字</text
+							>
+							<text v-else class="filter-tip">输入拼音后再筛字</text>
+							<view v-if="pinyinKeywordTrimmed && filteredChars.length" class="filter-grid">
+								<view
+									v-for="(row, i) in filteredChars"
+									:key="row.id != null ? row.id : i"
+									class="filter-cell"
+									@click="selectGridChar(row.hanzi)"
+								>
+									<text class="filter-cell-char">{{ row.hanzi }}</text>
+								</view>
+							</view>
+						</view>
 					</view>
 				</view>
+			</view>
+		</view>
+
+		<!-- 首次进入：两步轻量引导 -->
+		<view v-if="showDictGuide" class="dict-guide-mask" @touchmove.stop.prevent>
+			<view class="dict-guide-card" @click.stop>
+				<text class="dict-guide-title">{{ dictGuideTitle }}</text>
+				<text class="dict-guide-desc">{{ dictGuideDesc }}</text>
+				<view class="dict-guide-btn" @click="onDictGuideNext">
+					<text class="dict-guide-btn-txt">{{ dictGuideBtnText }}</text>
 				</view>
 			</view>
 		</view>
@@ -254,8 +303,8 @@ import { recordDictLookup } from '@/utils/achievement-stats-storage.js'
 import { recordCharLearned } from '@/repositories/learning-repository.js'
 import { startWritePractice } from '@/modules/literacy/usecases/start-write-practice.js'
 import tabMain from '@/mixins/tab-main-page.js'
-import MengAvatar from '@/components/meng-avatar.vue'
 import MengTabHero from '@/components/meng-tab-hero.vue'
+import { STORAGE_KEYS } from '@/constants/curriculum-schema.js'
 import { MENG_ASSETS } from '@/utils/mengmeng-assets.js'
 import {
 	MENG_VOICE,
@@ -281,7 +330,6 @@ export default {
 	mixins: [tabMain],
 	components: {
 		PinyinFourLinesRow,
-		MengAvatar,
 		MengTabHero
 	},
 	data() {
@@ -300,15 +348,23 @@ export default {
 			hanziInput: '',
 			pinyinKeyword: '',
 			activeEntry: null,
+			/** 最近一次查字未命中（页面空态，不只 Toast） */
+			lookupMissed: false,
 			pinyinDisplay: '',
 			loadingEntry: false,
 			radicalPanelOn: false,
 			radicalFilter: '',
 			radicalOptions: [],
 			showPinyinTools: false,
+			/** 部首 / 侦探 / 拼音筛选，默认收起 */
+			moreFindOpen: false,
+			/** 结果卡结构/繁体等，默认收起 */
+			showResultMoreMeta: false,
 			detectiveIndex: 0,
 			narrator: 'kid',
 			dictPinyinPlaying: false,
+			showDictGuide: false,
+			dictGuideStep: 0,
 			/** 属性区右下角喇叭：按当前条目拼音播本地 opus（与拼音页一致） */
 			dictSpeakerIconSrc:
 				'data:image/svg+xml,' +
@@ -322,7 +378,35 @@ export default {
 			return formatGradeSemesterLabel(getCurriculumPrefs())
 		},
 		dictHeroSubtitle() {
-			return `${this.curriculumChip} · 字库 ${this.chars.length} 字`
+			return '打一个字，点「查」'
+		},
+		multiCharHint() {
+			const raw = String(this.hanziInput || '').trim()
+			const all = raw.match(/[\u4e00-\u9fff]/g) || []
+			if (all.length <= 1) return ''
+			return `一次查一个字，先查「${all[0]}」`
+		},
+		pinyinKeywordTrimmed() {
+			return String(this.pinyinKeyword || '').trim()
+		},
+		hasResultWords() {
+			const list = this.activeEntry && this.activeEntry.words
+			if (!Array.isArray(list) || !list.length) return false
+			return list.some((w) => {
+				const s = String(w || '').trim()
+				return s && s !== '暂无组词'
+			})
+		},
+		dictGuideTitle() {
+			return this.dictGuideStep === 0 ? '怎么查字' : '听一听、看笔顺'
+		},
+		dictGuideDesc() {
+			return this.dictGuideStep === 0
+				? '打一个汉字，点右边的「查」。也可以点「试试天」。'
+				: '点大字听读音；左边田字格会一笔一笔写出笔顺。'
+		},
+		dictGuideBtnText() {
+			return this.dictGuideStep === 0 ? '下一步' : '知道了'
 		},
 		pinyinDisplayPlain() {
 			const list = this.pinyinReadingList
@@ -339,7 +423,7 @@ export default {
 		},
 		filteredChars() {
 			const kw = this.normalizePinyin(this.pinyinKeyword)
-			if (!kw) return this.chars
+			if (!kw) return []
 			return this.chars.filter((row) => {
 				let py = this.normalizePinyin(row?.pinyin || '')
 				if (!py) {
@@ -363,8 +447,8 @@ export default {
 			const n = this.activeEntry.strokes
 			const tail =
 				this.dictStrokeReady && !this.dictAnimFallback
-					? '可看左侧动画并对照下方笔画名'
-					: '左侧动画加载中，可先对照下方笔画字形'
+					? '看左边动画，对照下面笔画名'
+					: '动画加载中，可先对照下面笔画'
 			return `共 ${n} 笔 · ${tail}`
 		},
 		dictStrokeCanvasStyle() {
@@ -399,6 +483,7 @@ export default {
 		this.narrator = getAudioNarrator()
 		this.summary = formatCurriculumSummary(getCurriculumPrefs())
 		this.reloadDb().then(() => this.applyPendingDictionaryHanzi())
+		this.maybeShowDictGuide()
 		playMengmengVoiceOnce(MENG_VOICE.DICT_SEARCH_HINT).catch(() => {})
 	},
 	onHide() {
@@ -441,12 +526,7 @@ export default {
 					centerColor: '#cfcfcf',
 					diagonalColor: '#e2e2e2'
 				},
-				watermark: {
-					text: 'HanziStroke.com',
-					alpha: 0.22,
-					fontSize: 10,
-					position: 'bottom-right'
-				},
+				watermark: { text: '', alpha: 0 },
 				test: {
 					onTestStatus: () => {}
 				}
@@ -574,11 +654,41 @@ export default {
 			const m = String(s || '').match(/[\u4e00-\u9fff]/)
 			return m ? m[0] : ''
 		},
+		hasSeenDictGuide() {
+			try {
+				return !!uni.getStorageSync(STORAGE_KEYS.DICT_TAB_GUIDE_V1)
+			} catch (_) {
+				return false
+			}
+		},
+		maybeShowDictGuide() {
+			if (this.showDictGuide || this.hasSeenDictGuide()) return
+			this.dictGuideStep = 0
+			this.showDictGuide = true
+		},
+		async onDictGuideNext() {
+			if (this.dictGuideStep < 1) {
+				this.dictGuideStep = 1
+				if (!this.activeEntry) {
+					await this.tryDemoChar()
+				}
+				return
+			}
+			this.showDictGuide = false
+			try {
+				uni.setStorageSync(STORAGE_KEYS.DICT_TAB_GUIDE_V1, Date.now())
+			} catch (_) {}
+		},
 		async runHanziLookup() {
-			const ch = this.firstHanziFromInput(this.hanziInput)
+			const raw = String(this.hanziInput || '').trim()
+			const all = raw.match(/[\u4e00-\u9fff]/g) || []
+			const ch = all[0] || ''
 			if (!ch) {
 				uni.showToast({ title: '请输入汉字', icon: 'none' })
 				return
+			}
+			if (all.length > 1) {
+				uni.showToast({ title: `一次查一个字，先查「${ch}」`, icon: 'none' })
 			}
 			const g = await gateAndPromptWithAd(VIP_FEATURE.DAILY_CHARS_SOFT_CAP, {
 				quotaKey: QUOTA_KEYS.DICT_LOOKUP,
@@ -596,15 +706,19 @@ export default {
 			this.teardownDictStroke()
 			this.loadingEntry = true
 			this.activeEntry = null
+			this.lookupMissed = false
+			this.showResultMoreMeta = false
 			try {
 				const row = this.findCharRow(c)
 				const lessonHint = row ? String(row.lesson_hint || '') : ''
 				const entry = await getDictionaryEntry(c, lessonHint)
 				if (!entry) {
+					this.lookupMissed = true
 					uni.showToast({ title: '未找到该字', icon: 'none' })
 					playMengmengVoice(MENG_VOICE.DICT_NOT_FOUND).catch(() => {})
 					return
 				}
+				this.lookupMissed = false
 				this.activeEntry = entry
 				this.hanziInput = c
 				this.pinyinDisplay = entry.pinyin ? entry.pinyin : '—'
@@ -664,11 +778,13 @@ export default {
 			this.hanziInput = c
 			this.loadEntryForChar(c)
 		},
-		tryDemoChar() {
+		async tryDemoChar() {
 			this.hanziInput = '天'
-			this.loadEntryForChar('天')
+			this.lookupMissed = false
+			await this.loadEntryForChar('天')
 		},
 		toggleRadicalPanel() {
+			if (!this.moreFindOpen) this.moreFindOpen = true
 			this.radicalPanelOn = !this.radicalPanelOn
 			if (this.radicalPanelOn && !this.radicalOptions.length) this.rebuildRadicalOptions()
 		},
@@ -678,7 +794,7 @@ export default {
 		addToNotebook() {
 			if (!this.activeEntry?.hanzi) return
 			recordCharLearned(this.activeEntry.hanzi, getCurriculumPrefs())
-			uni.showToast({ title: '已加入生字本（已学字库）', icon: 'success' })
+			uni.showToast({ title: '已加入生字本', icon: 'success' })
 		},
 		goWritePractice() {
 			const h = String(this.activeEntry?.hanzi || '')
@@ -769,13 +885,22 @@ export default {
 	color: #fff;
 }
 
+.search-multi-hint {
+	display: block;
+	margin-top: 12rpx;
+	font-size: 22rpx;
+	font-weight: 600;
+	color: #c44d6a;
+	line-height: 1.4;
+}
+
 .quick-pill {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
 	justify-content: center;
 	gap: 8rpx;
-	margin-top: 16rpx;
+	margin-top: 0;
 	padding: 18rpx 12rpx;
 	border-radius: 18rpx;
 	border: 2rpx solid rgba(144, 202, 249, 0.45);
@@ -840,7 +965,15 @@ export default {
 
 .radical-title {
 	display: block;
-	font-size: 24rpx;
+	font-size: 28rpx;
+	font-weight: 800;
+	color: var(--meng-text, #2c2419);
+	margin-bottom: 6rpx;
+}
+
+.radical-sub {
+	display: block;
+	font-size: 22rpx;
 	color: var(--meng-text-muted, #8a8076);
 	margin-bottom: 14rpx;
 }
@@ -951,6 +1084,19 @@ export default {
 	align-items: center;
 }
 
+.hero-listen-tip {
+	margin-top: 10rpx;
+	font-size: 20rpx;
+	font-weight: 700;
+	color: #b8875c;
+	text-align: center;
+	padding: 6rpx 14rpx;
+	border-radius: 999rpx;
+	background: #fff8ed;
+	border: 1rpx solid #f0e0cc;
+	line-height: 1.3;
+}
+
 .hero-top-right {
 	flex: 1;
 	min-width: 0;
@@ -959,7 +1105,6 @@ export default {
 }
 
 .meta-compact {
-	position: relative;
 	background: #fff5f8;
 	border-radius: 16rpx;
 	border: 2rpx solid rgba(255, 180, 200, 0.4);
@@ -968,14 +1113,14 @@ export default {
 }
 
 .meta-compact-speak {
-	position: absolute;
-	right: 6rpx;
-	bottom: 6rpx;
-	width: 36rpx;
-	height: 36rpx;
-	padding: 4rpx;
+	flex-shrink: 0;
+	width: 44rpx;
+	height: 44rpx;
+	margin-left: 8rpx;
+	margin-bottom: 4rpx;
+	padding: 6rpx;
 	box-sizing: border-box;
-	opacity: 0.92;
+	opacity: 0.95;
 }
 
 .meta-compact-speak-img {
@@ -1020,6 +1165,7 @@ export default {
 
 .meta-compact-row-py {
 	align-items: flex-end;
+	padding-right: 0;
 }
 
 .meta-py-row {
@@ -1090,6 +1236,23 @@ export default {
 	font-weight: 700;
 	color: #2f7ec4;
 	line-height: 1;
+}
+
+.meta-more-block {
+	margin-top: 4rpx;
+	padding-top: 8rpx;
+	border-top: 1rpx dashed rgba(255, 180, 200, 0.45);
+}
+
+.meta-more-toggle {
+	margin-top: 8rpx;
+	padding: 4rpx 0 2rpx;
+}
+
+.meta-more-toggle-txt {
+	font-size: 22rpx;
+	font-weight: 600;
+	color: var(--meng-text-muted, #8a8076);
 }
 
 /* 外包框尺寸与画布一致（由内联 dictStrokeWrapStyle 控制），田字线由 draw-native 绘制 */
@@ -1229,6 +1392,13 @@ export default {
 	font-weight: 600;
 }
 
+.words-empty {
+	display: block;
+	font-size: 24rpx;
+	color: var(--meng-text-muted, #8a8076);
+	line-height: 1.45;
+}
+
 .card-actions {
 	margin-top: 20rpx;
 	display: flex;
@@ -1253,37 +1423,43 @@ export default {
 	border: 2rpx dashed rgba(255, 160, 190, 0.45);
 }
 
-.empty-logo {
-	margin-bottom: 16rpx;
+.empty-card--slim {
+	padding: 28rpx 24rpx 24rpx;
+	flex-direction: column;
+	align-items: center;
+	gap: 12rpx;
 }
 
 .empty-title {
 	display: block;
-	font-size: 34rpx;
-	font-weight: 800;
+	font-size: 28rpx;
+	font-weight: 700;
 	color: var(--meng-text, #2c2419);
-	margin-bottom: 12rpx;
+	margin-bottom: 0;
 	text-align: center;
+	width: 100%;
 }
 
-.empty-desc {
+.empty-sub {
 	display: block;
-	font-size: 26rpx;
+	font-size: 24rpx;
 	color: var(--meng-text-secondary, #6d5e52);
-	line-height: 1.55;
-	margin-bottom: 24rpx;
 	text-align: center;
+	line-height: 1.45;
+	width: 100%;
 }
 
 .empty-demo {
-	padding: 14rpx 36rpx;
+	margin-top: 4rpx;
+	padding: 12rpx 28rpx;
 	border-radius: 999rpx;
 	background: #ffd4f0;
 	border: 2rpx solid rgba(255, 120, 160, 0.4);
+	flex-shrink: 0;
 }
 
 .empty-demo-text {
-	font-size: 28rpx;
+	font-size: 26rpx;
 	font-weight: 700;
 	color: #c44d6a;
 }
@@ -1296,21 +1472,16 @@ export default {
 	border-color: rgba(200, 160, 255, 0.35);
 }
 
-.detective-icon-wrap {
-	width: 80rpx;
-	height: 80rpx;
-	border-radius: 22rpx;
-	background: rgba(255, 255, 255, 0.85);
-	display: flex;
+.detective--slim {
 	align-items: center;
-	justify-content: center;
-	flex-shrink: 0;
-	margin-right: 16rpx;
+	padding: 16rpx 20rpx;
+	gap: 12rpx;
 }
 
 .detective-emoji {
-	font-size: 44rpx;
+	font-size: 32rpx;
 	line-height: 1;
+	flex-shrink: 0;
 }
 
 .detective-main {
@@ -1320,25 +1491,32 @@ export default {
 
 .detective-label {
 	display: block;
-	font-size: 22rpx;
+	font-size: 20rpx;
 	color: #9c6ade;
 	font-weight: 800;
-	margin-bottom: 6rpx;
+	margin-bottom: 2rpx;
 }
 
 .detective-clue {
 	display: block;
-	font-size: 28rpx;
+	font-size: 26rpx;
 	color: var(--meng-text, #2c2419);
-	line-height: 1.45;
+	line-height: 1.35;
 	font-weight: 600;
 }
 
-.detective-hint {
+.detective--slim .detective-hint {
 	display: block;
 	font-size: 22rpx;
 	color: #c44d6a;
-	margin-top: 10rpx;
+	margin-top: 0;
+	flex-shrink: 0;
+}
+
+.clamp-1 {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 
 .advanced {
@@ -1362,14 +1540,6 @@ export default {
 .advanced-arrow {
 	font-size: 22rpx;
 	color: var(--meng-text-muted, #8a8076);
-}
-
-.curriculum-hint {
-	display: block;
-	font-size: 22rpx;
-	color: var(--meng-text-muted, #8a8076);
-	line-height: 1.45;
-	margin-bottom: 12rpx;
 }
 
 .advanced-body {
@@ -1429,5 +1599,102 @@ export default {
 	font-size: 40rpx;
 	font-weight: 600;
 	color: var(--meng-text);
+}
+
+.more-find {
+	padding: 8rpx 20rpx 16rpx;
+}
+
+.more-find-head {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 72rpx;
+	padding: 4rpx 0;
+}
+
+.more-find-title {
+	font-size: 26rpx;
+	font-weight: 700;
+	color: var(--meng-text-secondary, #6d5e52);
+}
+
+.more-find-arrow {
+	font-size: 22rpx;
+	color: var(--meng-text-muted, #8a8076);
+}
+
+.more-find-body {
+	display: flex;
+	flex-direction: column;
+	gap: 14rpx;
+	padding-bottom: 8rpx;
+}
+
+.more-find-body .detective {
+	margin: 0;
+}
+
+.dict-guide-mask {
+	position: fixed;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	z-index: 10050;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 48rpx;
+	box-sizing: border-box;
+	background: rgba(40, 28, 24, 0.48);
+}
+
+.dict-guide-card {
+	width: 100%;
+	max-width: 560rpx;
+	padding: 36rpx 32rpx 28rpx;
+	border-radius: 28rpx;
+	background: #fffdf9;
+	box-shadow: 0 16rpx 40rpx rgba(44, 36, 25, 0.18);
+	box-sizing: border-box;
+}
+
+.dict-guide-title {
+	display: block;
+	font-size: 36rpx;
+	font-weight: 800;
+	color: var(--meng-text, #2c2419);
+	margin-bottom: 12rpx;
+}
+
+.dict-guide-desc {
+	display: block;
+	font-size: 28rpx;
+	color: var(--meng-text-secondary, #6d5e52);
+	line-height: 1.5;
+	margin-bottom: 28rpx;
+}
+
+.dict-guide-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 80rpx;
+	border-radius: 999rpx;
+	background: #ffd060;
+	box-shadow: 0 6rpx 14rpx rgba(44, 36, 25, 0.1);
+}
+
+.dict-guide-btn:active {
+	opacity: 0.92;
+	transform: scale(0.98);
+}
+
+.dict-guide-btn-txt {
+	font-size: 30rpx;
+	font-weight: 800;
+	color: #fff;
 }
 </style>

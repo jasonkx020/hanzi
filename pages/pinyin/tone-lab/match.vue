@@ -37,7 +37,7 @@
 						class="match-opt-pflr"
 						:symbol="opt.display"
 						category-tab="韵母"
-						size="grid"
+						size="tone"
 						:picked="pickedIndex === i"
 						:interactive="false"
 					/>

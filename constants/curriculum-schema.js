@@ -19,7 +19,11 @@ export const STORAGE_KEYS = {
 	/** 拼音小测错题计数（见 user-pinyin-wrong-storage.js） */
 	USER_PINYIN_WRONG: 'user_pinyin_wrong_v1',
 	/** 写字练习：是否自动播笔画名语音（1 开 / 0 关） */
-	WRITE_PRACTICE_STROKE_AUDIO: 'write_practice_stroke_audio_v1'
+	WRITE_PRACTICE_STROKE_AUDIO: 'write_practice_stroke_audio_v1',
+	/** 拼音 Tab 首次蒙层引导是否已看过（时间戳或 1） */
+	PINYIN_TAB_GUIDE_V1: 'pinyin_tab_guide_v1',
+	/** 查字 Tab 首次蒙层引导是否已看过（时间戳或 1） */
+	DICT_TAB_GUIDE_V1: 'dict_tab_guide_v1'
 }
 
 /** 教材版本标识 — 对应字段 textbook_version_id */

@@ -117,8 +117,13 @@ export function applyToneToSyllableStem(symbol, tone) {
 let _inner = null
 /** @type {(() => void)|null} */
 let _chainAbort = null
-/** @type {{ inner: object, reject: (err: Error) => void, timer: number|null }|null} */
+/** @type {{ inner: object, reject: (err: Error) => void, timer: number|null, acceptStopAfter: number }|null} */
 let _activePlay = null
+/**
+ * 我们自己调用的 stop() 会异步抛 onStop。
+ * 每记一次，对应的 onStop 只消费、不把当前这段判成被取消。
+ */
+let _selfStopPending = 0
 
 const PLAY_ABORT_MSG = 'play aborted'
 
@@ -138,9 +143,72 @@ function abortActivePinyinPlay() {
 	const ap = _activePlay
 	_activePlay = null
 	if (ap.timer != null) clearTimeout(ap.timer)
-	destroyInnerAudioSafe(ap.inner)
-	if (_inner === ap.inner) _inner = null
 	ap.reject(makePlayAbortedError())
+}
+
+/**
+ * 点读复用同一个 InnerAudioContext。
+ * 每次 create/destroy 都会重新初始化解码器，无调音节的开播探测只有 900ms，
+ * 首次解码经常来不及 onPlay 就被当成缺文件。
+ */
+function ensurePinyinInner() {
+	if (_inner) return _inner
+	const inner = uni.createInnerAudioContext()
+	inner.onPlay(() => {
+		const s = _activePlay
+		if (s && s.inner === inner && typeof s.onPlay === 'function') s.onPlay()
+	})
+	inner.onCanplay(() => {
+		const s = _activePlay
+		if (s && s.inner === inner && typeof s.onCanplay === 'function') s.onCanplay()
+	})
+	inner.onTimeUpdate(() => {
+		const s = _activePlay
+		if (s && s.inner === inner && typeof s.onTimeUpdate === 'function') s.onTimeUpdate()
+	})
+	inner.onEnded(() => {
+		const s = _activePlay
+		if (s && s.inner === inner && typeof s.onEnded === 'function') s.onEnded()
+	})
+	inner.onError((err) => {
+		const s = _activePlay
+		if (s && s.inner === inner && typeof s.onError === 'function') s.onError(err)
+	})
+	inner.onStop(() => {
+		if (_selfStopPending > 0) {
+			_selfStopPending--
+			return
+		}
+		const s = _activePlay
+		if (s && s.inner === inner && typeof s.onStop === 'function') s.onStop()
+	})
+	_inner = inner
+	return inner
+}
+
+/** 换曲 / 打断时停掉当前缓冲，但不把随后的 onStop 当成用户取消 */
+function noteSelfStop(inner) {
+	if (!inner) return
+	_selfStopPending++
+	try {
+		inner.stop()
+	} catch (_) {
+		_selfStopPending = Math.max(0, _selfStopPending - 1)
+	}
+}
+
+/**
+ * 停掉正在播的音节，保留 InnerAudioContext。
+ * 点读换音节走这里，避免每次 destroy 后冷启动，也避免 stop 的回调把新一段判失败后再播第二遍。
+ */
+export function haltLocalPinyinAudio() {
+	if (_chainAbort) {
+		const abort = _chainAbort
+		_chainAbort = null
+		abort()
+	}
+	abortActivePinyinPlay()
+	if (_inner) noteSelfStop(_inner)
 }
 
 export function stopLocalPinyinAudio() {
@@ -166,9 +234,7 @@ function normPinyinFileStem(symbol) {
 /** 延后 destroy，避免 Android 在 play/stop 竞态时原生崩溃 */
 function destroyInnerAudioSafe(inner) {
 	if (!inner) return
-	try {
-		inner.stop()
-	} catch (_) {}
+	noteSelfStop(inner)
 	const ref = inner
 	setTimeout(() => {
 		try {
@@ -244,7 +310,7 @@ export async function playLocalPinyinNeutralThenTone1(symbol, useTone1Fallback, 
 	for (let i = 0; i < tryUrls.length; i++) {
 		const src = tryUrls[i]
 		if (typeof opts.isCancelled === 'function' && opts.isCancelled()) return false
-		/** 无调→一声：中间档「开播」短超时；开播后由 playPinyinLocalAudio 等到真正结束 */
+		/** 无调→一声：中间档只等「开播」；缺文件走 onError，不必拉长超时 */
 		const timeoutMs =
 			opts.timeoutMs != null
 				? opts.timeoutMs
@@ -428,13 +494,16 @@ export async function playPinyinLocalAudio(src, opts = {}) {
 	if (!src) return Promise.reject(new Error('empty src'))
 	const candidates = buildLocalAudioSrcCandidates(src)
 	if (!candidates.length) return Promise.reject(new Error('empty src'))
-	const hadActive = !!_activePlay || !!_inner || !!_chainAbort
-	stopLocalPinyinAudio()
-	/** 刚停播时稍等再起播，避免 Android stop/destroy 与 play 竞态 */
-	const coolMs = opts.postStopDelayMs != null ? opts.postStopDelayMs : hadActive ? 56 : 0
+	if (_chainAbort) {
+		const abort = _chainAbort
+		_chainAbort = null
+		abort()
+	}
+	abortActivePinyinPlay()
+	const inner = ensurePinyinInner()
+	noteSelfStop(inner)
+	const coolMs = opts.postStopDelayMs != null ? opts.postStopDelayMs : 0
 	if (coolMs > 0) await sleep(coolMs)
-	const inner = uni.createInnerAudioContext()
-	_inner = inner
 	/**
 	 * timeoutMs：仅「多久内必须开始播」；开播后改用 playTimeoutMs / 按时长续命。
 	 * 避免无调→一声的 700ms 短超时在音频已开播时强行打断切下一档。
@@ -457,20 +526,93 @@ export async function playPinyinLocalAudio(src, opts = {}) {
 			if (_activePlay && _activePlay.inner === inner) _activePlay = null
 			if (timer != null) clearTimeout(timer)
 			timer = null
-			destroyInnerAudioSafe(inner)
-			if (_inner === inner) _inner = null
+			/** 播完不 destroy，下次点读复用已初始化的解码器 */
 			fn()
 		}
 		const armTimer = (ms, reason) => {
 			if (settled) return
 			if (timer != null) clearTimeout(timer)
-			timer = setTimeout(
-				() => finish(() => reject(new Error(reason || 'play timeout'))),
-				Math.max(200, Number(ms) || 0)
-			)
+			timer = setTimeout(() => {
+				/** 已经在出声但还没收到 onPlay 时，不要超时切到下一段 */
+				if (!played && reason === 'play start timeout') {
+					let progressed = false
+					try {
+						const t = Number(inner.currentTime)
+						progressed = Number.isFinite(t) && t > 0.02
+					} catch (_) {}
+					if (progressed) {
+						markPlaying()
+						return
+					}
+				}
+				finish(() => reject(new Error(reason || 'play timeout')))
+			}, Math.max(200, Number(ms) || 0))
 			if (_activePlay && _activePlay.inner === inner) _activePlay.timer = timer
 		}
-		_activePlay = { inner, reject, timer: null }
+		/** 同一 src 只调用一次 play()，避免 onCanplay 再 play 把刚出的声盖掉 */
+		let playIssued = false
+		const issuePlayOnce = () => {
+			if (settled || playIssued) return
+			playIssued = true
+			try {
+				safeInnerAudioPlay(inner)
+			} catch (e) {
+				if (urlIdx + 1 < candidates.length && !played) {
+					switchingSrc = true
+					playIssued = false
+					setTimeout(() => {
+						switchingSrc = false
+						tryPlayAt(urlIdx + 1)
+					}, 40)
+				} else finish(() => reject(e))
+			}
+		}
+		_activePlay = {
+			inner,
+			reject,
+			timer: null,
+			acceptStopAfter: 0,
+			onPlay: () => markPlaying(),
+			onCanplay: () => {
+				issuePlayOnce()
+				if (played) refreshPlayDeadline()
+			},
+			onTimeUpdate: () => {
+				if (!played) markPlaying()
+				else refreshPlayDeadline()
+			},
+			onEnded: () => {
+				/** 切歌 stop() 也会冒出 onEnded；没确认开播就结束，不能当成这段播完去接下一段 */
+				if (!played) return
+				if (playStartedAt && Date.now() - playStartedAt < 80) return
+				finish(() => resolve())
+			},
+			onError: (err) => {
+				let progressed = false
+				try {
+					const t = Number(inner.currentTime)
+					progressed = Number.isFinite(t) && t > 0.02
+				} catch (_) {}
+				if (progressed && !played) {
+					markPlaying()
+					return
+				}
+				/** 已经出声就不要换路径重播；只有还没响时才试下一个地址 */
+				if (!played && urlIdx + 1 < candidates.length) {
+					switchingSrc = true
+					playIssued = false
+					setTimeout(() => {
+						switchingSrc = false
+						tryPlayAt(urlIdx + 1)
+					}, 40)
+					return
+				}
+				finish(() => reject(err || new Error('play error')))
+			},
+			onStop: () => {
+				if (!settled && !switchingSrc) finish(() => reject(makePlayAbortedError()))
+			}
+		}
 		armTimer(startTimeoutMs, 'play start timeout')
 		let urlIdx = 0
 		let switchingSrc = false
@@ -506,55 +648,14 @@ export async function playPinyinLocalAudio(src, opts = {}) {
 			}
 			urlIdx = idx
 			played = false
+			playIssued = false
 			playStartedAt = 0
 			attemptAt = Date.now()
 			armTimer(startTimeoutMs, 'play start timeout')
 			inner.src = candidates[idx]
-			try {
-				safeInnerAudioPlay(inner)
-			} catch (e) {
-				if (idx + 1 < candidates.length) {
-					switchingSrc = true
-					setTimeout(() => {
-						switchingSrc = false
-						tryPlayAt(idx + 1)
-					}, 40)
-				} else finish(() => reject(e))
-			}
+			/** 优先等 onCanplay 再播一次；若该端不回调，再补唯一的一次 play() */
+			setTimeout(() => issuePlayOnce(), 48)
 		}
-		inner.onPlay(() => markPlaying())
-		inner.onCanplay(() => {
-			if (played) refreshPlayDeadline()
-		})
-		inner.onTimeUpdate(() => {
-			if (!played) markPlaying()
-			else refreshPlayDeadline()
-		})
-		inner.onEnded(() => {
-			/** 设 src 后极短误触发忽略；部分端无 onPlay，过窗口后仍认 ended */
-			const sinceAttempt = attemptAt ? Date.now() - attemptAt : 0
-			if (!played) {
-				if (sinceAttempt < 160) return
-				played = true
-				playStartedAt = attemptAt || Date.now()
-			}
-			if (playStartedAt && Date.now() - playStartedAt < 80) return
-			finish(() => resolve())
-		})
-		inner.onError((err) => {
-			if (urlIdx + 1 < candidates.length) {
-				switchingSrc = true
-				setTimeout(() => {
-					switchingSrc = false
-					tryPlayAt(urlIdx + 1)
-				}, 40)
-				return
-			}
-			finish(() => reject(err || new Error('play error')))
-		})
-		inner.onStop(() => {
-			if (!settled && !switchingSrc) finish(() => reject(makePlayAbortedError()))
-		})
 		tryPlayAt(0)
 	})
 }

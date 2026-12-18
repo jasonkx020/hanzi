@@ -8,8 +8,7 @@
 <template>
 	<view class="home-char-showcase" @click="goCharDetail">
 		<view class="home-char-showcase__card">
-			<!-- <text class="home-char-showcase__kicker">功能示范</text> -->
-			<text class="home-char-showcase__lead">一个「字」看懂：笔顺、拼音、结构与笔画</text>
+			<text class="home-char-showcase__lead">点开看笔顺 · 拼音</text>
 
 			<view class="home-char-showcase__main">
 				<view class="home-char-showcase__stage">
@@ -27,9 +26,6 @@
 						@animating-change="onAnimatingChange"
 						@stroke-index="onStrokeIndexChange"
 					/>
-					<!-- <text v-if="currentStrokeLabel" class="home-char-showcase__stroke-line clamp-1">
-						{{ currentStrokeLabel }}
-					</text> -->
 				</view>
 
 				<view class="home-char-showcase__meta">
@@ -57,18 +53,11 @@
 							}}</text>
 						</view>
 					</view>
-
-					<view class="home-char-showcase__tags">
-						<text class="home-char-showcase__tag">笔顺动画</text>
-						<text class="home-char-showcase__tag">拼音跟读</text>
-						<text class="home-char-showcase__tag">查字详解</text>
-						<text class="home-char-showcase__tag">课本同步</text>
-					</view>
 				</view>
 			</view>
 
 			<view class="home-char-showcase__foot">
-				<text class="home-char-showcase__cta">点按查看「字」的完整解析 ›</text>
+				<text class="home-char-showcase__cta">查看「字」的完整解析 ›</text>
 			</view>
 		</view>
 	</view>
@@ -213,11 +202,10 @@ export default {
 
 .home-char-showcase__lead {
 	display: block;
-	margin-top: 6rpx;
-	font-size: 26rpx;
+	font-size: 24rpx;
 	font-weight: 600;
 	color: var(--meng-text);
-	line-height: 1.4;
+	line-height: 1.35;
 }
 
 .home-char-showcase__main {
@@ -225,7 +213,7 @@ export default {
 	flex-direction: row;
 	align-items: flex-start;
 	gap: 16rpx;
-	margin-top: 18rpx;
+	margin-top: 12rpx;
 }
 
 .home-char-showcase__stage {
@@ -282,7 +270,6 @@ export default {
 	flex-direction: row;
 	flex-wrap: wrap;
 	gap: 10rpx;
-	margin-bottom: 12rpx;
 }
 
 .home-char-showcase__chip {
@@ -314,25 +301,9 @@ export default {
 	color: var(--meng-accent-solid);
 }
 
-.home-char-showcase__tags {
-	display: flex;
-	flex-direction: row;
-	flex-wrap: wrap;
-	gap: 8rpx;
-}
-
-.home-char-showcase__tag {
-	padding: 6rpx 14rpx;
-	border-radius: 999rpx;
-	font-size: 20rpx;
-	color: var(--meng-leaf);
-	background: var(--meng-leaf-soft);
-	border: 1rpx solid rgba(126, 200, 160, 0.35);
-}
-
 .home-char-showcase__foot {
-	margin-top: 14rpx;
-	padding-top: 12rpx;
+	margin-top: 10rpx;
+	padding-top: 10rpx;
 	border-top: 1rpx dashed var(--meng-border);
 }
 

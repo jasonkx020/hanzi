@@ -9,8 +9,17 @@
 /* ---------- 拼音 Tab 主页面 ---------- */
 .pinyin-page {
 	min-height: 100%;
-	padding-bottom: calc(108rpx + constant(safe-area-inset-bottom));
-	padding-bottom: calc(108rpx + env(safe-area-inset-bottom, 0px));
+	/* 自定义 Tab + 固定快捷底栏，避免末行拼音被「闯关/一起读」挡住 */
+	padding-bottom: 280rpx;
+	padding-bottom: calc(280rpx + constant(safe-area-inset-bottom));
+	padding-bottom: calc(280rpx + env(safe-area-inset-bottom, 0px));
+	overflow-x: hidden;
+	max-width: 100%;
+}
+
+/* 旧 WebView：贴底；具体 paddingBottom 由页面内联 px 覆盖 */
+.pinyin-footer {
+	bottom: 0;
 }
 
 .pinyin-page {

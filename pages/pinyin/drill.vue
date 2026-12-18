@@ -77,6 +77,8 @@
 						class="opt-pflr"
 						:syllables="[opt]"
 						:size="optionRowSize"
+						:flex-by-width="optionRowSize !== 'compact'"
+						:cell-height-rpx="optionRowSize === 'compact' ? 0 : 116"
 					/>
 				</view>
 			</view>
@@ -115,6 +117,7 @@ import {
 	stopDrillAudio
 } from '@/services/pinyin-drill-service.js'
 import { isPinyinBlendTrainingEnabled } from '@/config/feature-flags.js'
+import { stripPinyinToneMarks } from '@/utils/pinyin-strip-tone.js'
 
 export default {
 	components: {
@@ -165,7 +168,8 @@ export default {
 		},
 		optionRowSize() {
 			const t = this.targetSymbol || ''
-			return t.length >= 4 ? 'compact' : 'grid'
+			if (t && stripPinyinToneMarks(t) !== t) return 'tone'
+			return 'grid'
 		},
 		doneStarsDisplay() {
 			const n = this.lastStars || 0

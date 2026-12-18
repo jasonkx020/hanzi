@@ -6,10 +6,10 @@
   @copyright Copyright (c) 2026 陶流昌. All Rights Reserved.
 -->
 <template>
-	<meng-sub-page title="家长管理" subtitle="朗读人、缓存与护眼设置">
+	<meng-sub-page title="家长管理" subtitle="朗读人与查字缓存">
 		<view class="card">
 			<text class="title">家长管理</text>
-			<text class="desc">学习时长、提醒时间、护眼与家长验证配置。</text>
+			<text class="desc">设置朗读人，并管理本机查字缓存。</text>
 		</view>
 		<view class="card">
 			<text class="field-label">朗读人</text>

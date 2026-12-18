@@ -219,7 +219,11 @@ export default {
 
 			fitScale: 1,
 
-			_shrinkPass: 0
+			_shrinkPass: 0,
+
+			/** 上次 syllables 内容指纹，避免父级重渲染传入新数组时误重置放大 */
+
+			_syllablesFinger: ''
 
 		}
 
@@ -361,6 +365,22 @@ export default {
 
 			default: 0
 
+		},
+
+		/**
+
+		 * 未自动换行时按 widthUnits 比例分宽（短音节窄、长音节宽），
+
+		 * 与换行模式同一套占位，避免等分格 + shrink 导致行间字号不一致
+
+		 */
+
+		flexByWidth: {
+
+			type: Boolean,
+
+			default: false
+
 		}
 
 	},
@@ -368,6 +388,8 @@ export default {
 	created() {
 
 		ensurePinyinFontLoaded()
+
+		this._syllablesFinger = this.syllablesFinger(this.syllables)
 
 	},
 
@@ -393,7 +415,15 @@ export default {
 
 		syllables: {
 
-			handler() {
+			handler(next) {
+
+				const finger = this.syllablesFinger(next)
+
+				/** 点读改 highlight 时父模板常新建数组，内容未变则勿把 fitScale 打回 1（否则三字母格会「突然放大」） */
+
+				if (finger === this._syllablesFinger) return
+
+				this._syllablesFinger = finger
 
 				this.unitOverrides = {}
 
@@ -569,6 +599,20 @@ export default {
 
 			if (!this.autoWrap) {
 
+				if (this.flexByWidth) {
+
+					return buildFourLinesRowLayout(this.columns, {
+
+						maxUnitsPerRow: 999,
+
+						maxPerRow: Math.max(this.columns.length, 1),
+
+						unitOverrides: this.unitOverrides
+
+					})
+
+				}
+
 				const cells = this.columns.map((c) => ({ ...c, widthUnits: 1 }))
 
 				return [{ cells, totalUnits: cells.length || 1 }]
@@ -591,6 +635,14 @@ export default {
 
 	methods: {
 
+		syllablesFinger(list) {
+
+			if (!Array.isArray(list)) return ''
+
+			return list.map((s) => String(s == null ? '' : s)).join('\u0001')
+
+		},
+
 		cellDomId(col) {
 
 			if (!col || col.empty) return ''
@@ -605,7 +657,7 @@ export default {
 
 		cellFlexStyle(col, line) {
 
-			if (!this.autoWrap) {
+			if (!this.autoWrap && !this.flexByWidth) {
 
 				return { flex: '1 1 0%' }
 
@@ -817,7 +869,8 @@ export default {
 
 	--pfl-cell-h: 58rpx;
 
-	--pfl-baseline-shift: 0;
+	/** 正值下移：em 盒底贴基线时拉丁字母视觉偏高，略坐下 */
+	--pfl-baseline-shift: 0.02;
 
 	width: 100%;
 
@@ -847,7 +900,7 @@ export default {
 
 .pflr--metric-shift {
 
-	--pfl-baseline-shift: -0.00;
+	--pfl-baseline-shift: 0.02;
 
 }
 

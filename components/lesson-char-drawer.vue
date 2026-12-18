@@ -17,10 +17,13 @@
 				</view>
 			</view>
 			<view class="lcd-stroke-block">
-				<view v-if="pinyinSyllables.length" class="lcd-py-row">
+				<view v-if="pinyinSyllables.length && !preschoolMode" class="lcd-py-row">
 					<pinyin-four-lines-row :syllables="pinyinSyllables" size="compact" />
 				</view>
-				<view class="lcd-stroke-wrap">
+				<view v-if="preschoolMode" class="lcd-big-char-wrap">
+					<text class="lcd-big-char">{{ displayChar }}</text>
+				</view>
+				<view v-else class="lcd-stroke-wrap">
 					<view class="lcd-stroke-stage">
 						<!-- 弹层首帧即见田字格；canvas/字形可稍后叠上 -->
 						<view class="lcd-tianzi" aria-hidden="true">
@@ -44,9 +47,16 @@
 						/>
 					</view>
 				</view>
+				<view
+					v-if="preschoolMode"
+					class="lcd-replay-btn"
+					@click.stop="onReplay"
+				>
+					<text class="lcd-replay-txt">再听一遍</text>
+				</view>
 			</view>
 
-			<view class="lcd-words">
+			<view v-if="!preschoolMode" class="lcd-words">
 				<view class="lcd-words-head">
 					<text class="lcd-words-title">组词</text>
 					<view class="lcd-words-actions">
@@ -71,6 +81,9 @@
 					>{{ w }}</text>
 				</view>
 				<text v-else class="lcd-words-empty">{{ wordsLoading ? '组词加载中…' : '暂无组词' }}</text>
+			</view>
+			<view v-else class="lcd-preschool-hint">
+				<text class="lcd-preschool-hint-txt">点大字外面也能听；这里再听一遍就好</text>
 			</view>
 		</view>
 	</view>
@@ -122,9 +135,14 @@ export default {
 		pinyin: {
 			type: String,
 			default: ''
+		},
+		/** 幼小衔接：大字 + 再听，弱化笔顺/组词 */
+		preschoolMode: {
+			type: Boolean,
+			default: false
 		}
 	},
-	emits: ['close', 'detail'],
+	emits: ['close', 'detail', 'replay'],
 	data() {
 		return {
 			playerMounted: false,
@@ -216,8 +234,13 @@ export default {
 			this.syncStopAudio()
 			this.pipelineStartedGen = 0
 			/** 与弹层同帧挂载，田字格/预览字不再晚一拍像卡住 */
-			this.playerMounted = !!this.displayChar
-			this.loadWords()
+			this.playerMounted = !this.preschoolMode && !!this.displayChar
+			if (this.preschoolMode) {
+				this.pipelineStartedGen = gen
+				this.playPreschoolReading(gen)
+			} else {
+				this.loadWords()
+			}
 		},
 		onHideInternal() {
 			this.openGen++
@@ -232,7 +255,27 @@ export default {
 				this.$refs.strokePlayer?.stopAnimation?.()
 			} catch (_) {}
 		},
+		async playPreschoolReading(gen) {
+			const ch = this.displayChar
+			const py = this.pinyinLabel
+			if (!ch) return
+			try {
+				await this._pyPlay.run(({ isCancelled }) =>
+					playLessonTargetReading(ch, py, {
+						isCancelled: () => isCancelled() || gen !== this.openGen || !this.visible
+					})
+				)
+			} catch (e) {
+				console.warn('[lesson-char-drawer] preschool reading', e)
+			}
+		},
+		onReplay() {
+			this.$emit('replay')
+			const gen = this.openGen
+			this.playPreschoolReading(gen)
+		},
 		async onStrokeReady(ready) {
+			if (this.preschoolMode) return
 			if (!ready || !this.visible || !this.playerMounted) return
 			const gen = this.openGen
 			if (this.pipelineStartedGen === gen) return
@@ -593,5 +636,52 @@ export default {
 .lcd-words-empty {
 	font-size: 24rpx;
 	color: #9a8a80;
+}
+
+.lcd-big-char-wrap {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 24rpx 16rpx 8rpx;
+}
+
+.lcd-big-char {
+	font-size: 160rpx;
+	font-weight: 400;
+	color: #5c3d2e;
+	line-height: 1.05;
+}
+
+.lcd-replay-btn {
+	margin-top: 8rpx;
+	padding: 18rpx 48rpx;
+	border-radius: 999rpx;
+	background: #7eb8ff;
+	box-shadow: 0 6rpx 14rpx rgba(44, 36, 25, 0.1);
+}
+
+.lcd-replay-btn:active {
+	opacity: 0.9;
+	transform: scale(0.98);
+}
+
+.lcd-replay-txt {
+	font-size: 30rpx;
+	font-weight: 800;
+	color: #fff;
+	letter-spacing: 1rpx;
+}
+
+.lcd-preschool-hint {
+	margin-top: 16rpx;
+	padding-top: 12rpx;
+	border-top: 1rpx solid rgba(255, 180, 200, 0.35);
+	text-align: center;
+}
+
+.lcd-preschool-hint-txt {
+	font-size: 22rpx;
+	color: #9a8a80;
+	line-height: 1.4;
 }
 </style>

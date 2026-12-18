@@ -210,6 +210,13 @@ export default {
 		}
 	},
 	computed: {
+		isPreschoolList() {
+			const prefs = getCurriculumPrefs()
+			return (
+				prefs.textbook_version_id === TEXTBOOK_VERSION_IDS.MOE_JIBENZIBIAO_300 ||
+				Number(prefs.grade) === 0
+			)
+		},
 		currentBookRows() {
 			if (this.modalVersion === TEXTBOOK_VERSION_IDS.MOE_JIBENZIBIAO_300) {
 				const book = {
@@ -394,11 +401,13 @@ export default {
 				const rec = map[key]
 				return !!(rec && Number(rec[COL_PROGRESS.learned]) === 1)
 			}
+			const preschool = this.isPreschoolList
 			for (const lesson of this.lessons) {
 				const keys = lesson.learnCheckKeys
 				let text = ''
 				if (keys && keys.length && keys.every((c) => learned(c))) {
-					text = lesson.doneBadgeKind === 'lesson' ? '本课已学' : '识字已学'
+					if (preschool) text = '贴好啦'
+					else text = lesson.doneBadgeKind === 'lesson' ? '本课已学' : '识字已学'
 				}
 				this.$set(lesson, 'doneBadgeText', text)
 			}
@@ -449,16 +458,27 @@ export default {
 		goHome() {
 			uni.switchTab({ url: '/pages/home/home' })
 		},
-		/** 单元头：unitName.unitTheme（无主题则仅单元名） */
+		/** 单元头：幼小衔接只留「·」后儿童主题；人教为 unitName.unitTheme */
 		unitHeadTitle(group) {
 			const name = String((group && group.unitName) || '').trim()
 			const theme = String((group && group.unitTheme) || '').trim()
+			if (this.isPreschoolList) {
+				const i = name.indexOf('·')
+				if (i >= 0) {
+					const child = name.slice(i + 1).trim()
+					if (child) return child
+				}
+				return theme || name
+			}
 			if (name && theme) return `${name}.${theme}`
 			return name || theme
 		},
 		lessonMetaText(lesson) {
 			const chars = Number(lesson && lesson.count) || 0
 			const py = Number(lesson && lesson.pinyinCount) || 0
+			if (this.isPreschoolList) {
+				return chars > 0 ? `${chars} 个字一起认` : '一起来玩'
+			}
 			if (chars > 0 && py > 0) return `${chars} 字 · ${py} 拼音`
 			if (py > 0) return `${py} 拼音`
 			return `${chars} 字`
